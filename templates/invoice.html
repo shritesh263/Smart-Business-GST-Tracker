@@ -76,6 +76,15 @@
             </div>
             <div class="p-6 space-y-4 shadow-inner-sm">
                 <div class="form-group mb-0">
+                    <label class="form-label flex justify-between">
+                        Select Saved Customer
+                        <span class="text-xs bg-gray-100 text-text-muted px-2 rounded">Optional</span>
+                    </label>
+                    <select id="buyer-select" class="form-control" onchange="fillBuyerFromCustomer()">
+                        <option value="">— Enter manually or pick customer —</option>
+                    </select>
+                </div>
+                <div class="form-group mb-0">
                     <label class="form-label">Buyer Name</label>
                     <input type="text" id="buyer-name" class="form-control" placeholder="e.g. Suresh Traders" oninput="updatePreview()">
                 </div>
@@ -302,9 +311,44 @@
         const userId = localStorage.getItem('gst_user_id');
         if (userId) {
             document.getElementById('seller-name').value = localStorage.getItem('gst_business_name') || '';
+            loadBuyerCustomers(userId);
         }
         updatePreview();
     });
+
+    let savedCustomers = [];
+    async function loadBuyerCustomers(userId) {
+        try {
+            const res = await fetch(`/api/customers?user_id=${encodeURIComponent(userId)}`);
+            const data = await res.json();
+            savedCustomers = data.customers || [];
+            const sel = document.getElementById('buyer-select');
+            savedCustomers.forEach(c => {
+                const opt = document.createElement('option');
+                opt.value = c.id;
+                opt.innerText = c.name + (c.phone ? ` (${c.phone})` : '');
+                sel.appendChild(opt);
+            });
+        } catch (e) {}
+    }
+
+    function fillBuyerFromCustomer() {
+        const cid = document.getElementById('buyer-select').value;
+        if (!cid) return;
+        const c = savedCustomers.find(x => String(x.id) === String(cid));
+        if (!c) return;
+        document.getElementById('buyer-name').value = c.name || '';
+        document.getElementById('buyer-address').value = c.address || '';
+        if (c.email) document.getElementById('email-receiver').value = c.email;
+        // Fetch full customer detail to include GSTIN if any
+        fetch(`/api/customers/${cid}`).then(r => r.json()).then(d => {
+            if (d.success && d.customer) {
+                document.getElementById('buyer-gstin').value = d.customer.gst_number || '';
+                updatePreview();
+            }
+        }).catch(() => {});
+        updatePreview();
+    }
 
     // Helper: Number to words converter for Indian Rupees
     function numberToWords(num) {
@@ -326,14 +370,14 @@
     }
 
     function addItem() {
-        const name = document.getElementById('item-name').value;
-        const hsn = document.getElementById('item-hsn').value || '-';
-        const qty = parseFloat(document.getElementById('item-qty').value) || 1;
-        const rate = parseFloat(document.getElementById('item-rate').value) || 0;
+        const name = document.getElementById('item-name').value.trim();
+        const hsn = document.getElementById('item-hsn').value.trim() || '-';
+        const qty = parseFloat(document.getElementById('item-qty').value);
+        const rate = parseFloat(document.getElementById('item-rate').value);
         const gstRate = parseFloat(document.getElementById('item-gst').value) || 0;
 
-        if (!name || rate <= 0) {
-            showToast("Please enter a valid item name and rate.", "error");
+        if (!name || isNaN(qty) || qty <= 0 || isNaN(rate) || rate <= 0) {
+            showToast("Please enter a valid item name, quantity, and rate.", "error");
             return;
         }
 
@@ -375,7 +419,7 @@
         // Invoice Details
         document.getElementById('prev-invoice-no').innerText = document.getElementById('invoice-no').value || 'INV-001';
         const dateRaw = document.getElementById('invoice-date').value;
-        document.getElementById('prev-invoice-date').innerText = dateRaw ? new Date(dateRaw).toLocaleDateString('en-IN') : '';
+        document.getElementById('prev-invoice-date').innerText = dateRaw ? formatIndianDate(dateRaw) : '';
 
         // Items
         const tbody = document.getElementById('prev-items');
@@ -393,13 +437,14 @@
             totalGst += item.gstAmount;
 
             const tr = document.createElement('tr');
-            tr.className = "group hover:bg-gray-50 transition-colors relative border-b border-gray-100 last:border-0";
+            tr.className = "group hover:bg-gray-50 transition-colors border-b border-gray-100 last:border-0";
             tr.innerHTML = `
-                <td class="px-3 py-3 text-sm text-center text-gray-500">${idx + 1}
-                    <button onclick="removeInvoiceItem(${idx})" class="absolute -left-2 top-3 text-red-500 opacity-0 group-hover:opacity-100 transition-opacity no-print" title="Remove Item"><i class="ph ph-trash"></i></button>
+                <td class="px-3 py-3 text-sm text-center text-gray-500">
+                    <span class="group-hover:hidden">${idx + 1}</span>
+                    <button type="button" onclick="removeInvoiceItem(${idx})" class="hidden group-hover:inline-flex text-red-500 hover:text-red-700 no-print" title="Remove Item"><i class="ph ph-trash"></i></button>
                 </td>
-                <td class="px-3 py-3 text-sm text-text-main font-medium">${item.name}</td>
-                <td class="px-2 py-3 text-sm text-text-muted text-center">${item.hsn}</td>
+                <td class="px-3 py-3 text-sm text-text-main font-medium">${escapeHtml(item.name)}</td>
+                <td class="px-2 py-3 text-sm text-text-muted text-center">${escapeHtml(item.hsn)}</td>
                 <td class="px-2 py-3 text-sm text-text-main text-center">${item.qty}</td>
                 <td class="px-3 py-3 text-sm text-text-main text-right">${formatRupee(item.rate)}</td>
                 <td class="px-3 py-3 text-sm text-text-main text-right">${formatRupee(item.taxableAmount)}</td>
@@ -452,11 +497,25 @@
 
     // Backend interactions
     async function saveInvoiceData() {
+        const subtotal = invoiceItems.reduce((acc, it) => acc + it.taxableAmount, 0);
+        const totalGst = invoiceItems.reduce((acc, it) => acc + it.gstAmount, 0);
+        const grandTotal = subtotal + totalGst;
+
         const payload = {
             seller_name: document.getElementById('seller-name').value,
+            seller_gstin: document.getElementById('seller-gstin').value,
+            seller_address: document.getElementById('seller-address').value,
             buyer_name: document.getElementById('buyer-name').value,
+            buyer_gstin: document.getElementById('buyer-gstin').value,
+            buyer_address: document.getElementById('buyer-address').value,
+            buyer_email: document.getElementById('email-receiver').value || '',
             invoice_no: document.getElementById('invoice-no').value,
+            invoice_date: document.getElementById('invoice-date').value,
+            subtotal: subtotal,
+            total_gst: totalGst,
+            grand_total: grandTotal,
             total_amount: document.getElementById('prev-grand-total').innerText,
+            items: invoiceItems,
             user_id: localStorage.getItem('gst_user_id') || 'guest',
             html_content: getPrintableHtml()
         };
@@ -471,42 +530,43 @@
     }
 
     function getPrintableHtml() {
-        const head = document.head.innerHTML;
         const styles = `
             <style>
-                body { margin:0; padding:2cm; font-family: sans-serif; background:white; color: #1f2937; }
+                body { margin:0; padding:1.5cm; font-family: Arial, Helvetica, sans-serif; background:white; color: #1f2937; }
                 .no-print { display: none !important; }
-                table { width: 100%; border-collapse: collapse; margin-bottom: 2rem; }
+                table { width: 100%; border-collapse: collapse; margin-bottom: 1.5rem; }
                 th { background-color: #f3f4f6; text-align: left; padding: 0.5rem; border-bottom: 1px solid #e5e7eb; font-size: 0.75rem; text-transform: uppercase; color: #4b5563; }
                 td { padding: 0.5rem; border-bottom: 1px solid #f3f4f6; font-size: 0.875rem; }
                 .text-right { text-align: right; }
                 .text-center { text-align: center; }
-                .flex { display: flex; }
-                .justify-between { justify-content: space-between; }
+                .flex { display: -webkit-box; display: flex; }
+                .justify-between { -webkit-box-pack: justify; justify-content: space-between; }
                 .mb-4 { margin-bottom: 1rem; }
+                .mb-6 { margin-bottom: 1.5rem; }
                 .mb-8 { margin-bottom: 2rem; }
-                h2, h4, p { margin: 0; }
-                .border-b-2 { border-bottom: 2px solid #3b82f6; padding-bottom: 1.5rem; margin-bottom: 1.5rem; }
+                .mt-8 { margin-top: 2rem; }
+                .mt-12 { margin-top: 3rem; }
+                h2, h4, p { margin: 0 0 0.25rem 0; }
+                .border-b-2 { border-bottom: 2px solid #4F46E5; padding-bottom: 1rem; margin-bottom: 1.5rem; }
                 .border-b { border-bottom: 1px solid #e5e7eb; }
                 .border { border: 1px solid #e5e7eb; }
-                .rounded-lg { border-radius: 0.5rem;}
-                .bg-gray-50 { background-color: #f9fafb;}
+                .rounded-lg { border-radius: 0.5rem; }
+                .bg-gray-50 { background-color: #f9fafb; }
                 .p-5 { padding: 1.25rem; }
                 .font-bold { font-weight: 700; }
                 .font-black { font-weight: 900; }
                 .text-sm { font-size: 0.875rem; }
                 .text-xs { font-size: 0.75rem; }
+                .text-lg { font-size: 1.125rem; }
+                .text-2xl { font-size: 1.5rem; }
+                .text-3xl { font-size: 1.875rem; }
                 .uppercase { text-transform: uppercase; }
-                .text-primary { color: #3b82f6; }
-                .container { display:flex; flex-direction: column; height: 100%; justify-content: space-between;}
+                .text-primary { color: #4F46E5; }
+                .text-text-muted { color: #6B7280; }
+                .w-full { width: 100%; }
             </style>
         `;
-        // Since pdfkit doesn't run JS or Tailwind natively without absolute links, we supply core flex and tables styles manually here.
-        // Or cleaner: just grab right side html. 
-        // Note: For actual pdfkit we need absolute CSS paths. We will include basic flexbox and inline styles.
-        let content = document.getElementById('printable-invoice').innerHTML; 
-        
-        // For pdfkit we inject link if needed.
+        let content = document.getElementById('printable-invoice').innerHTML;
         return `<!DOCTYPE html><html><head><meta charset="utf-8">${styles}</head><body>${content}</body></html>`;
     }
 

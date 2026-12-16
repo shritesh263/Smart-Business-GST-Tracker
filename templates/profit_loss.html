@@ -144,7 +144,7 @@ async function loadPL() {
                 <div class="flex justify-between items-center py-1.5">
                     <span class="flex items-center gap-2 text-sm text-text-muted">
                         <span class="w-2.5 h-2.5 rounded-full shrink-0" style="background:${CAT_COLORS[cat]||'#6B7280'}"></span>
-                        ${cat}
+                        ${escapeHtml(cat)}
                     </span>
                     <span class="text-sm font-semibold text-text-main">${formatRupee(amt)}</span>
                 </div>`).join('');

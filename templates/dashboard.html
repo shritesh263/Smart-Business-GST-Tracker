@@ -143,8 +143,9 @@ document.addEventListener('DOMContentLoaded', async () => {
         if (!data.success) return;
 
         // Welcome
+        const firstName = (data.name || 'User').split(' ')[0];
         document.getElementById('welcome-message').innerHTML =
-            `Welcome back, ${data.name.split(' ')[0]} 👋`;
+            `Welcome back, ${escapeHtml(firstName)} 👋`;
 
         // Row 1 — Sales
         document.getElementById('dash-sales').innerText = formatRupee(data.total_sales_month);
@@ -162,7 +163,7 @@ document.addEventListener('DOMContentLoaded', async () => {
         document.getElementById('dash-udhari').innerText    = formatRupee(data.total_outstanding);
         document.getElementById('dash-low-stock').innerText = data.low_stock_count + (data.out_of_stock_count > 0 ? ` (+${data.out_of_stock_count} out)` : '');
         document.getElementById('dash-overdue').innerText   = data.overdue_reminders_count;
-        document.getElementById('dash-deadline').innerText  = `${data.next_deadline_days} Days`;
+        document.getElementById('dash-deadline').innerText  = data.next_deadline_days === 0 ? 'Due Today' : `${data.next_deadline_days} Days`;
         document.getElementById('deadline-date').innerText  = `Due: ${data.next_deadline_date}`;
 
         // Alert banners
@@ -192,7 +193,7 @@ document.addEventListener('DOMContentLoaded', async () => {
                             <i class="ph ph-shopping-bag"></i>
                         </div>
                         <div>
-                            <p class="text-sm font-semibold text-text-main line-clamp-1">${s.product}</p>
+                            <p class="text-sm font-semibold text-text-main line-clamp-1">${escapeHtml(s.product)}</p>
                             <p class="text-xs text-text-muted">${formatIndianDate(s.date)} • ${s.gst_rate}% GST</p>
                         </div>
                     </div>
@@ -213,8 +214,8 @@ document.addEventListener('DOMContentLoaded', async () => {
                             ${i + 1}
                         </div>
                         <div>
-                            <p class="text-sm font-semibold text-text-main">${c.name}</p>
-                            <p class="text-xs text-text-muted">${c.phone || 'No phone'}</p>
+                            <p class="text-sm font-semibold text-text-main">${escapeHtml(c.name)}</p>
+                            <p class="text-xs text-text-muted">${escapeHtml(c.phone || 'No phone')}</p>
                         </div>
                     </div>
                     <p class="text-sm font-bold text-danger shrink-0">${formatRupee(c.balance)}</p>
@@ -231,12 +232,12 @@ document.addEventListener('DOMContentLoaded', async () => {
                             <i class="ph ph-package"></i>
                         </div>
                         <div>
-                            <p class="text-sm font-semibold text-text-main">${s.name}</p>
-                            <p class="text-xs text-text-muted">Min: ${s.min} ${s.unit}</p>
+                            <p class="text-sm font-semibold text-text-main">${escapeHtml(s.name)}</p>
+                            <p class="text-xs text-text-muted">Min: ${s.min} ${escapeHtml(s.unit)}</p>
                         </div>
                     </div>
                     <span class="text-sm font-bold shrink-0 ${s.qty <= 0 ? 'text-danger' : 'text-warning'}">
-                        ${s.qty} ${s.unit}
+                        ${s.qty} ${escapeHtml(s.unit)}
                     </span>
                 </li>`).join('');
 
@@ -245,11 +246,5 @@ document.addEventListener('DOMContentLoaded', async () => {
         showToast('Could not load dashboard', 'error');
     }
 });
-
-function formatIndianDate(iso) {
-    if (!iso) return '';
-    const d = new Date(iso);
-    return d.toLocaleDateString('en-IN', {day:'2-digit', month:'short', year:'numeric'});
-}
 </script>
 {% endblock %}

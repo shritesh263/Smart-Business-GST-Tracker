@@ -27,7 +27,7 @@ import os
 
 
 def send_invoice_email(receiver_email, buyer_name, seller_name,
-                       invoice_number, total_amount, pdf_bytes):
+                       invoice_number, total_amount, pdf_bytes, custom_message=""):
     """
     Sends a GST invoice as a PDF attachment via Gmail SMTP.
 
@@ -38,6 +38,7 @@ def send_invoice_email(receiver_email, buyer_name, seller_name,
         invoice_number (str): Invoice number (e.g., "INV-1234").
         total_amount   (str or float): Grand total of the invoice.
         pdf_bytes      (bytes): Raw PDF bytes to attach.
+        custom_message (str): Optional note from sender.
 
     Returns:
         dict: {"success": True/False, "message": "..."}
@@ -73,6 +74,7 @@ def send_invoice_email(receiver_email, buyer_name, seller_name,
     msg["Subject"] = f"GST Invoice {invoice_number} from {seller_name}"
 
     # Plain-text body
+    note_section = f"\nNote from {seller_name}:\n{custom_message.strip()}\n" if custom_message and custom_message.strip() else ""
     body = f"""Dear {buyer_name},
 
 Please find attached your GST Invoice {invoice_number}.
@@ -81,7 +83,7 @@ Invoice Details:
 - Invoice Number : {invoice_number}
 - Seller         : {seller_name}
 - Total Amount   : Rs.{total_amount}
-
+{note_section}
 Kindly make the payment at your earliest convenience.
 
 Regards,

@@ -113,24 +113,29 @@ async function loadReminders() {
             } else {
                 bg = 'bg-green-50 border-green-200'; dot = 'bg-success'; label = `Due in ${r.days_diff} days`;
             }
-            const dueDate = new Date(r.due_date).toLocaleDateString('en-IN',{day:'2-digit',month:'short',year:'numeric'});
+            const dueDate = formatIndianDate(r.due_date);
             return `<div class="flex items-center gap-4 p-4 rounded-xl border ${bg}">
                 <span class="w-3 h-3 rounded-full ${dot} shrink-0"></span>
                 <div class="flex-1">
                     <div class="flex items-center gap-2 flex-wrap">
-                        <p class="font-bold text-text-main">${r.customer_name}</p>
+                        <p class="font-bold text-text-main">${escapeHtml(r.customer_name)}</p>
                         <span class="text-xs px-2 py-0.5 rounded-full font-semibold
                             ${r.status === 'overdue' ? 'bg-red-200 text-red-700' : r.days_diff <= 5 ? 'bg-yellow-200 text-yellow-700' : 'bg-green-200 text-green-700'}">
                             ${label}
                         </span>
                     </div>
-                    <p class="text-sm text-text-muted mt-0.5">Due: ${dueDate} ${r.note ? '• ' + r.note : ''}</p>
+                    <p class="text-sm text-text-muted mt-0.5">Due: ${dueDate} ${r.note ? '• ' + escapeHtml(r.note) : ''}</p>
                 </div>
                 <div class="text-right shrink-0">
                     <p class="font-bold text-lg text-danger">${formatRupee(r.amount_due)}</p>
-                    <button onclick="markPaid(${r.id})" class="btn btn-outline btn-sm mt-1 text-success border-success hover:bg-green-50 text-xs">
-                        <i class="ph ph-check mr-1"></i> Mark Paid
-                    </button>
+                    <div class="flex items-center justify-end gap-1.5 mt-1">
+                        <button onclick="markPaid(${r.id})" class="btn btn-outline btn-sm text-success border-success hover:bg-green-50 text-xs">
+                            <i class="ph ph-check mr-1"></i> Mark Paid
+                        </button>
+                        <button onclick="deleteReminder(${r.id})" class="text-danger hover:bg-red-100 p-1.5 rounded-lg" title="Delete reminder">
+                            <i class="ph ph-trash text-sm"></i>
+                        </button>
+                    </div>
                 </div>
             </div>`;
         }).join('');
@@ -168,6 +173,16 @@ async function markPaid(id) {
         if (data.success) { showToast('Marked as paid!','success'); loadReminders(); }
         else { showToast(data.message,'error'); }
     } catch(e) { showToast('Server error','error'); }
+}
+
+async function deleteReminder(id) {
+    if (!confirm('Delete this reminder?')) return;
+    try {
+        const res = await fetch(`/api/reminders/${id}?user_id=${encodeURIComponent(getUserId())}`, { method: 'DELETE' });
+        const data = await res.json();
+        if (data.success) { showToast('Reminder deleted', 'success'); loadReminders(); }
+        else { showToast(data.message || 'Failed to delete', 'error'); }
+    } catch(e) { showToast('Server error', 'error'); }
 }
 </script>
 {% endblock %}

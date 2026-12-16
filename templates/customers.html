@@ -59,6 +59,9 @@
                 <p class="text-xs text-text-muted">Outstanding</p>
                 <p id="detail-balance" class="text-2xl font-bold text-danger">₹0</p>
             </div>
+            <button onclick="openSaleModal()" class="btn bg-warning hover:bg-amber-600 text-white">
+                <i class="ph ph-plus-circle mr-2"></i> Add Credit Sale
+            </button>
             <button onclick="openPaymentModal()" class="btn bg-success hover:bg-green-600 text-white">
                 <i class="ph ph-check-circle mr-2"></i> Record Payment
             </button>
@@ -100,9 +103,13 @@
                     <input type="tel" id="c-phone" class="form-control" placeholder="e.g. 9876543210">
                 </div>
                 <div class="form-group mb-0">
-                    <label class="form-label">GST Number</label>
-                    <input type="text" id="c-gst" class="form-control font-mono uppercase" placeholder="GSTIN (optional)">
+                    <label class="form-label">Email</label>
+                    <input type="email" id="c-email" class="form-control" placeholder="e.g. ramesh@example.com">
                 </div>
+            </div>
+            <div class="form-group mb-0">
+                <label class="form-label">GST Number</label>
+                <input type="text" id="c-gst" class="form-control font-mono uppercase" placeholder="GSTIN (optional)">
             </div>
             <div class="form-group mb-0">
                 <label class="form-label">Address</label>
@@ -112,6 +119,37 @@
         <div class="px-6 pb-6 flex gap-3">
             <button onclick="closeAddModal()" class="btn btn-outline flex-1">Cancel</button>
             <button onclick="saveCustomer()" class="btn btn-primary flex-1" id="save-cust-btn">Save Customer</button>
+        </div>
+    </div>
+</div>
+
+<!-- Record Credit Sale Modal -->
+<div id="sale-modal" class="fixed inset-0 bg-black/60 z-50 flex items-center justify-center hidden">
+    <div class="bg-white rounded-2xl shadow-2xl w-full max-w-sm overflow-hidden">
+        <div class="p-5 border-b border-border bg-amber-50 flex items-center justify-between">
+            <h3 class="text-lg font-bold text-amber-800 flex items-center gap-2"><i class="ph ph-plus-circle text-warning"></i> Add Credit Sale (Udhari)</h3>
+            <button onclick="closeSaleModal()" class="text-text-muted hover:text-text-main"><i class="ph ph-x text-xl"></i></button>
+        </div>
+        <div class="p-6 space-y-4">
+            <div class="form-group mb-0">
+                <label class="form-label">Sale Amount (₹)</label>
+                <div class="relative">
+                    <span class="absolute left-3 top-1/2 -translate-y-1/2 text-text-muted font-medium">₹</span>
+                    <input type="number" id="cs-amount" class="form-control !pl-8" placeholder="e.g. 3500" min="0.01" step="0.01">
+                </div>
+            </div>
+            <div class="form-group mb-0">
+                <label class="form-label">Date</label>
+                <input type="date" id="cs-date" class="form-control">
+            </div>
+            <div class="form-group mb-0">
+                <label class="form-label">Description</label>
+                <input type="text" id="cs-note" class="form-control" placeholder="e.g. Goods supplied on credit">
+            </div>
+        </div>
+        <div class="px-6 pb-6 flex gap-3">
+            <button onclick="closeSaleModal()" class="btn btn-outline flex-1">Cancel</button>
+            <button onclick="saveCreditSale()" class="btn bg-warning hover:bg-amber-600 text-white flex-1" id="save-cs-btn">Record Udhari</button>
         </div>
     </div>
 </div>
@@ -153,11 +191,14 @@ let selectedCustomerId = null;
 
 document.addEventListener('DOMContentLoaded', () => {
     document.getElementById('pay-date').valueAsDate = new Date();
+    document.getElementById('cs-date').valueAsDate = new Date();
     loadCustomers();
 });
 
 function openAddModal()  { document.getElementById('add-modal').classList.remove('hidden'); }
 function closeAddModal() { document.getElementById('add-modal').classList.add('hidden'); }
+function openSaleModal()  { document.getElementById('sale-modal').classList.remove('hidden'); }
+function closeSaleModal() { document.getElementById('sale-modal').classList.add('hidden'); }
 function openPaymentModal()  { document.getElementById('payment-modal').classList.remove('hidden'); }
 function closePaymentModal() { document.getElementById('payment-modal').classList.add('hidden'); }
 function closePanelFn()      { document.getElementById('detail-panel').classList.add('hidden'); selectedCustomerId = null; }
@@ -178,12 +219,12 @@ async function loadCustomers() {
                 <td class="px-4 py-3">
                     <div class="flex items-center gap-3">
                         <div class="w-9 h-9 rounded-full bg-indigo-100 text-indigo-600 flex items-center justify-center text-sm font-bold">
-                            ${c.name.charAt(0).toUpperCase()}
+                            ${escapeHtml(c.name.charAt(0).toUpperCase())}
                         </div>
-                        <span class="font-semibold text-text-main">${c.name}</span>
+                        <span class="font-semibold text-text-main">${escapeHtml(c.name)}</span>
                     </div>
                 </td>
-                <td class="px-4 py-3 text-sm text-text-muted">${c.phone || '—'}</td>
+                <td class="px-4 py-3 text-sm text-text-muted">${escapeHtml(c.phone || '—')}</td>
                 <td class="px-4 py-3 text-right">
                     <span class="font-bold text-sm ${c.balance > 0 ? 'text-danger' : 'text-success'}">
                         ${formatRupee(c.balance)}
@@ -191,7 +232,10 @@ async function loadCustomers() {
                     ${c.balance > 0 ? '<span class="ml-1 text-xs text-danger">(owes)</span>' : ''}
                 </td>
                 <td class="px-4 py-3 text-center">
-                    <button onclick="event.stopPropagation(); viewCustomer(${c.id})" class="btn btn-outline btn-sm">View</button>
+                    <div class="inline-flex items-center gap-2">
+                        <button onclick="event.stopPropagation(); viewCustomer(${c.id})" class="btn btn-outline btn-sm">View</button>
+                        <button onclick="event.stopPropagation(); deleteCustomer(${c.id})" class="text-danger hover:bg-red-50 p-1.5 rounded-lg" title="Delete customer"><i class="ph ph-trash text-base"></i></button>
+                    </div>
                 </td>
             </tr>`).join('');
     } catch(e) { tbody.innerHTML = '<tr><td colspan="4" class="px-4 py-8 text-center text-danger">Failed to load customers</td></tr>'; }
@@ -203,11 +247,12 @@ async function viewCustomer(id) {
     panel.classList.remove('hidden');
     panel.scrollIntoView({behavior:'smooth', block:'start'});
     try {
-        const res  = await fetch(`/api/customers/${id}`);
+        const res  = await fetch(`/api/customers/${id}?user_id=${encodeURIComponent(getUserId())}`);
         const data = await res.json();
         const c    = data.customer;
         document.getElementById('detail-name').innerText    = c.name;
-        document.getElementById('detail-phone').innerText   = c.phone ? 'Phone: ' + c.phone : '';
+        const meta = [c.phone ? `Phone: ${c.phone}` : '', c.email ? `Email: ${c.email}` : '', c.gst_number ? `GSTIN: ${c.gst_number}` : ''].filter(Boolean).join(' • ');
+        document.getElementById('detail-phone').innerText   = meta;
         const bal = document.getElementById('detail-balance');
         bal.innerText = formatRupee(c.balance);
         bal.className = `text-2xl font-bold ${c.balance > 0 ? 'text-danger' : 'text-success'}`;
@@ -219,15 +264,15 @@ async function viewCustomer(id) {
         }
         tbody.innerHTML = data.transactions.map(t => {
             const isSale = t.type === 'sale';
-            const d = new Date(t.date).toLocaleDateString('en-IN',{day:'2-digit',month:'short',year:'numeric'});
+            const d = formatIndianDate(t.date);
             return `<tr class="border-b border-gray-50 hover:bg-gray-50">
                 <td class="px-3 py-2.5 text-text-muted">${d}</td>
                 <td class="px-3 py-2.5">
                     <span class="text-xs font-bold px-2 py-0.5 rounded-full ${isSale ? 'bg-orange-100 text-orange-700' : 'bg-green-100 text-green-700'}">
-                        ${isSale ? 'Sale' : 'Payment'}
+                        ${isSale ? 'Credit Sale' : 'Payment'}
                     </span>
                 </td>
-                <td class="px-3 py-2.5 text-text-main">${t.description || '—'}</td>
+                <td class="px-3 py-2.5 text-text-main">${escapeHtml(t.description || '—')}</td>
                 <td class="px-3 py-2.5 text-right font-bold ${isSale ? 'text-orange-600' : 'text-success'}">
                     ${isSale ? '+' : '−'}${formatRupee(t.amount)}
                 </td>
@@ -247,18 +292,58 @@ async function saveCustomer() {
             headers:{'Content-Type':'application/json'},
             body: JSON.stringify({ user_id: userId, name,
                 phone: document.getElementById('c-phone').value,
+                email: document.getElementById('c-email').value,
                 address: document.getElementById('c-address').value,
                 gst_number: document.getElementById('c-gst').value })});
         const data = await res.json();
         if (data.success) { showToast('Customer added!','success'); closeAddModal();
             document.getElementById('c-name').value = '';
             document.getElementById('c-phone').value = '';
+            document.getElementById('c-email').value = '';
             document.getElementById('c-address').value = '';
             document.getElementById('c-gst').value = '';
             loadCustomers(); }
         else { showToast(data.message,'error'); }
     } catch(e) { showToast('Server error','error'); }
     finally { btn.disabled = false; btn.innerText = 'Save Customer'; }
+}
+
+async function saveCreditSale() {
+    if (!selectedCustomerId) return;
+    const amount = document.getElementById('cs-amount').value;
+    if (!amount || parseFloat(amount) <= 0) { showToast('Enter valid amount','error'); return; }
+    const btn = document.getElementById('save-cs-btn');
+    btn.disabled = true; btn.innerText = 'Saving...';
+    try {
+        const res = await fetch('/api/customers/transaction', {method:'POST',
+            headers:{'Content-Type':'application/json'},
+            body: JSON.stringify({ user_id: getUserId(), customer_id: selectedCustomerId,
+                type: 'sale', amount,
+                description: document.getElementById('cs-note').value || 'Credit sale',
+                date: document.getElementById('cs-date').value })});
+        const data = await res.json();
+        if (data.success) { showToast('Credit sale recorded!','success'); closeSaleModal();
+            document.getElementById('cs-amount').value = '';
+            document.getElementById('cs-note').value   = '';
+            viewCustomer(selectedCustomerId); loadCustomers(); }
+        else { showToast(data.message,'error'); }
+    } catch(e) { showToast('Server error','error'); }
+    finally { btn.disabled = false; btn.innerText = 'Record Udhari'; }
+}
+
+async function deleteCustomer(id) {
+    if (!confirm('Delete this customer and their transaction history?')) return;
+    try {
+        const res = await fetch(`/api/customers/${id}?user_id=${encodeURIComponent(getUserId())}`, { method: 'DELETE' });
+        const data = await res.json();
+        if (data.success) {
+            showToast('Customer deleted', 'success');
+            if (selectedCustomerId === id) closePanelFn();
+            loadCustomers();
+        } else {
+            showToast(data.message || 'Failed to delete customer', 'error');
+        }
+    } catch (e) { showToast('Server error', 'error'); }
 }
 
 async function savePayment() {

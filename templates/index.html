@@ -5,6 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>GST Tracker - Login</title>
     {% include '_tailwind.html' %}
+    <link rel="stylesheet" href="/static/style.css">
 </head>
 <body class="bg-background flex items-center justify-center min-h-screen p-4 md:p-8">
 
@@ -36,7 +37,7 @@
                 <div class="form-group mb-0">
                     <div class="flex justify-between items-center mb-1.5">
                         <label class="form-label !mb-0">Password</label>
-                        <a href="#" class="text-xs text-primary font-medium hover:text-primary-hover">Forgot?</a>
+                        <button type="button" onclick="showToast('Contact your account admin or register a new account if you forgot your password.', 'info')" class="text-xs text-primary font-medium hover:text-primary-hover">Forgot?</button>
                     </div>
                     <div class="relative">
                         <i class="ph ph-lock absolute left-3 top-1/2 -translate-y-1/2 text-text-muted text-lg"></i>
@@ -181,6 +182,8 @@
 
             if (res.ok && data.success) {
                 showToast(data.message, 'success');
+                document.getElementById('login-email').value = body.email;
+                document.getElementById('register').reset();
                 toggleAuth(); 
             } else {
                 showToast(data.message || 'Registration failed', 'error');

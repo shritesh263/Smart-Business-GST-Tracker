@@ -60,7 +60,7 @@
             <div class="card flex-1 flex items-center gap-4 py-4">
                 <div class="w-12 h-12 rounded-xl bg-warning/10 text-warning flex items-center justify-center text-2xl"><i class="ph ph-currency-inr"></i></div>
                 <div>
-                    <p class="text-xs text-text-muted uppercase tracking-widest font-bold">Total Expenses This Month</p>
+                    <p id="expenses-period-label" class="text-xs text-text-muted uppercase tracking-widest font-bold">Total Expenses This Month</p>
                     <p id="total-expenses" class="text-3xl font-bold text-text-main">₹0</p>
                 </div>
             </div>
@@ -93,10 +93,11 @@
                             <th class="px-4 py-3">Category</th>
                             <th class="px-4 py-3">Description</th>
                             <th class="px-4 py-3 text-right">Amount</th>
+                            <th class="px-4 py-3 text-center">Action</th>
                         </tr>
                     </thead>
                     <tbody id="expenses-tbody">
-                        <tr><td colspan="4" class="px-4 py-10 text-center text-text-muted">Loading...</td></tr>
+                        <tr><td colspan="5" class="px-4 py-10 text-center text-text-muted">Loading...</td></tr>
                     </tbody>
                 </table>
             </div>
@@ -148,28 +149,43 @@ async function loadExpenses() {
     const month    = document.getElementById('filter-month').value;
     const category = document.getElementById('filter-category').value;
     const tbody    = document.getElementById('expenses-tbody');
-    tbody.innerHTML = '<tr><td colspan="4" class="px-4 py-8 text-center text-text-muted">Loading...</td></tr>';
+    document.getElementById('expenses-period-label').innerText = month ? 'Total Expenses (Selected Month)' : 'Total Expenses (All Time)';
+    tbody.innerHTML = '<tr><td colspan="5" class="px-4 py-8 text-center text-text-muted">Loading...</td></tr>';
     try {
         const url = `/api/expenses?user_id=${userId}&month=${month}&category=${encodeURIComponent(category)}`;
         const res  = await fetch(url);
         const data = await res.json();
         document.getElementById('total-expenses').innerText = formatRupee(data.total || 0);
         if (!data.expenses || data.expenses.length === 0) {
-            tbody.innerHTML = '<tr><td colspan="4" class="px-4 py-12 text-center text-text-muted">No expenses recorded yet for this period.</td></tr>';
+            tbody.innerHTML = '<tr><td colspan="5" class="px-4 py-12 text-center text-text-muted">No expenses recorded yet for this period.</td></tr>';
             return;
         }
         tbody.innerHTML = data.expenses.map(e => {
             const cc = CATEGORY_COLORS[e.category] || 'bg-gray-100 text-gray-700';
-            const d = new Date(e.date);
-            const dd = d.toLocaleDateString('en-IN',{day:'2-digit',month:'short',year:'numeric'});
+            const dd = formatIndianDate(e.date);
             return `<tr class="border-b border-gray-50 hover:bg-gray-50 transition-colors">
                 <td class="px-4 py-3 text-sm text-text-muted">${dd}</td>
-                <td class="px-4 py-3"><span class="text-xs font-semibold px-2.5 py-1 rounded-full ${cc}">${e.category}</span></td>
-                <td class="px-4 py-3 text-sm text-text-main">${e.description || '—'}</td>
+                <td class="px-4 py-3"><span class="text-xs font-semibold px-2.5 py-1 rounded-full ${cc}">${escapeHtml(e.category)}</span></td>
+                <td class="px-4 py-3 text-sm text-text-main">${escapeHtml(e.description || '—')}</td>
                 <td class="px-4 py-3 text-sm font-bold text-danger text-right">${formatRupee(e.amount)}</td>
+                <td class="px-4 py-3 text-center">
+                    <button onclick="deleteExpense(${e.id})" class="text-danger hover:bg-red-50 p-1.5 rounded-lg" title="Delete expense">
+                        <i class="ph ph-trash text-base"></i>
+                    </button>
+                </td>
             </tr>`;
         }).join('');
-    } catch(err) { tbody.innerHTML = '<tr><td colspan="4" class="px-4 py-8 text-center text-danger">Failed to load expenses.</td></tr>'; }
+    } catch(err) { tbody.innerHTML = '<tr><td colspan="5" class="px-4 py-8 text-center text-danger">Failed to load expenses.</td></tr>'; }
+}
+
+async function deleteExpense(id) {
+    if (!confirm('Delete this expense?')) return;
+    try {
+        const res = await fetch(`/api/expenses/${id}?user_id=${encodeURIComponent(getUserId())}`, { method: 'DELETE' });
+        const data = await res.json();
+        if (data.success) { showToast('Expense deleted', 'success'); loadExpenses(); }
+        else { showToast(data.message || 'Failed to delete', 'error'); }
+    } catch(err) { showToast('Server error', 'error'); }
 }
 </script>
 {% endblock %}

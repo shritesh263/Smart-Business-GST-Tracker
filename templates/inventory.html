@@ -136,25 +136,110 @@
         </div>
     </div>
 </div>
+
+<!-- Stock Out Modal -->
+<div id="stock-out-modal" class="fixed inset-0 bg-black/60 z-50 flex items-center justify-center hidden">
+    <div class="bg-white rounded-2xl shadow-2xl w-full max-w-sm overflow-hidden">
+        <div class="p-5 border-b border-border flex items-center justify-between bg-red-50">
+            <h3 class="text-lg font-bold text-red-800 flex items-center gap-2"><i class="ph ph-arrow-circle-up text-danger"></i> Stock Out (Deduct)</h3>
+            <button onclick="closeStockOut()" class="text-text-muted hover:text-text-main"><i class="ph ph-x text-xl"></i></button>
+        </div>
+        <div class="p-6 space-y-4">
+            <p class="text-sm font-semibold text-text-main" id="stock-out-product-name">Product Name</p>
+            <div class="form-group mb-0">
+                <label class="form-label">Quantity to Deduct</label>
+                <input type="number" id="sout-qty" class="form-control" placeholder="e.g. 5" min="0.01" step="0.01">
+            </div>
+            <div class="form-group mb-0">
+                <label class="form-label">Date</label>
+                <input type="date" id="sout-date" class="form-control">
+            </div>
+            <div class="form-group mb-0">
+                <label class="form-label">Note</label>
+                <input type="text" id="sout-note" class="form-control" placeholder="e.g. Sold to customer">
+            </div>
+        </div>
+        <div class="px-6 pb-6 flex gap-3">
+            <button onclick="closeStockOut()" class="btn btn-outline flex-1">Cancel</button>
+            <button onclick="saveStockOut()" class="btn bg-danger hover:bg-red-600 text-white flex-1" id="save-sout-btn">Deduct Stock</button>
+        </div>
+    </div>
+</div>
+
+<!-- Stock History Modal -->
+<div id="movements-modal" class="fixed inset-0 bg-black/60 z-50 flex items-center justify-center hidden">
+    <div class="bg-white rounded-2xl shadow-2xl w-full max-w-lg overflow-hidden">
+        <div class="p-5 border-b border-border flex items-center justify-between bg-gray-50">
+            <h3 class="text-lg font-bold text-text-main" id="mv-title">Stock Movement History</h3>
+            <button onclick="closeMovements()" class="text-text-muted hover:text-text-main"><i class="ph ph-x text-xl"></i></button>
+        </div>
+        <div class="p-5 max-h-96 overflow-y-auto" id="mv-body">
+            <p class="text-center text-text-muted text-sm py-6">Loading...</p>
+        </div>
+    </div>
+</div>
 {% endblock %}
 
 {% block scripts %}
 <script>
 let selectedItemId = null;
+let inventoryCache = [];
 
 document.addEventListener('DOMContentLoaded', () => {
     document.getElementById('sin-date').valueAsDate = new Date();
+    document.getElementById('sout-date').valueAsDate = new Date();
     loadInventory();
 });
 
 function openAddItem()  { document.getElementById('add-item-modal').classList.remove('hidden'); }
 function closeAddItem() { document.getElementById('add-item-modal').classList.add('hidden'); }
 function closeStockIn() { document.getElementById('stock-in-modal').classList.add('hidden'); selectedItemId = null; }
+function closeStockOut() { document.getElementById('stock-out-modal').classList.add('hidden'); selectedItemId = null; }
+function closeMovements() { document.getElementById('movements-modal').classList.add('hidden'); }
 
-function openStockIn(id, name) {
+function openStockIn(id) {
+    const item = inventoryCache.find(x => x.id === id);
     selectedItemId = id;
-    document.getElementById('stock-in-product-name').innerText = name;
+    document.getElementById('stock-in-product-name').innerText = item ? item.product_name : '';
     document.getElementById('stock-in-modal').classList.remove('hidden');
+}
+
+function openStockOut(id) {
+    const item = inventoryCache.find(x => x.id === id);
+    selectedItemId = id;
+    document.getElementById('stock-out-product-name').innerText = item ? `${item.product_name} (Available: ${item.current_quantity} ${item.unit})` : '';
+    document.getElementById('stock-out-modal').classList.remove('hidden');
+}
+
+async function openMovements(id) {
+    const modal = document.getElementById('movements-modal');
+    const body = document.getElementById('mv-body');
+    modal.classList.remove('hidden');
+    body.innerHTML = '<p class="text-center text-text-muted text-sm py-6">Loading...</p>';
+    try {
+        const res = await fetch(`/api/inventory/${id}/movements`);
+        const data = await res.json();
+        document.getElementById('mv-title').innerText = `History: ${data.product_name || ''}`;
+        if (!data.movements || data.movements.length === 0) {
+            body.innerHTML = '<p class="text-center text-text-muted text-sm py-6">No stock movements recorded yet.</p>';
+            return;
+        }
+        body.innerHTML = '<div class="divide-y divide-border">' + data.movements.map(m => `
+            <div class="py-3 flex items-center justify-between">
+                <div>
+                    <span class="text-xs font-bold px-2 py-0.5 rounded-full ${m.type === 'stock_in' ? 'bg-green-100 text-green-700' : 'bg-red-100 text-red-700'}">
+                        ${m.type === 'stock_in' ? '+ Stock In' : '− Stock Out'}
+                    </span>
+                    <span class="text-xs text-text-muted ml-2">${formatIndianDate(m.date)}</span>
+                    ${m.note ? `<p class="text-xs text-text-muted mt-1">${escapeHtml(m.note)}</p>` : ''}
+                </div>
+                <span class="font-bold text-sm ${m.type === 'stock_in' ? 'text-success' : 'text-danger'}">
+                    ${m.type === 'stock_in' ? '+' : '−'}${m.quantity} ${escapeHtml(data.unit || '')}
+                </span>
+            </div>`).join('') + '</div>';
+    } catch (e) {
+        body.innerHTML = '<p class="text-center text-danger text-sm py-6">Failed to load history.</p>';
+    }
 }
 
 async function loadInventory() {
@@ -163,23 +248,24 @@ async function loadInventory() {
     try {
         const res  = await fetch(`/api/inventory?user_id=${userId}`);
         const data = await res.json();
+        inventoryCache = data.items || [];
 
         const alertDiv  = document.getElementById('low-stock-alert');
         const alertItems = document.getElementById('alert-items');
-        const lowItems   = data.items.filter(i => i.current_quantity <= i.minimum_quantity);
+        const lowItems   = inventoryCache.filter(i => i.current_quantity <= i.minimum_quantity);
         if (lowItems.length > 0) {
             alertDiv.classList.remove('hidden');
             alertItems.innerHTML = lowItems.map(i => `
                 <span class="px-3 py-1 rounded-full text-xs font-bold ${i.current_quantity <= 0 ? 'bg-red-100 text-danger' : 'bg-yellow-100 text-yellow-700'}">
-                    ${i.product_name}: ${i.current_quantity} ${i.unit}
+                    ${escapeHtml(i.product_name)}: ${i.current_quantity} ${escapeHtml(i.unit)}
                 </span>`).join('');
         } else { alertDiv.classList.add('hidden'); }
 
-        if (!data.items || data.items.length === 0) {
+        if (inventoryCache.length === 0) {
             tbody.innerHTML = '<tr><td colspan="7" class="px-4 py-12 text-center text-text-muted">No products in inventory yet.</td></tr>';
             return;
         }
-        tbody.innerHTML = data.items.map(i => {
+        tbody.innerHTML = inventoryCache.map(i => {
             const status = i.current_quantity <= 0 ? 'out'
                          : i.current_quantity <= i.minimum_quantity ? 'low' : 'ok';
             const rowBg  = status === 'out' ? 'bg-red-50' : status === 'low' ? 'bg-yellow-50' : '';
@@ -189,19 +275,29 @@ async function loadInventory() {
                 <td class="px-4 py-3">
                     <div class="flex items-center gap-2">
                         <span class="w-2 h-2 rounded-full ${dot} shrink-0"></span>
-                        <span class="font-semibold text-text-main">${i.product_name}</span>
+                        <span class="font-semibold text-text-main">${escapeHtml(i.product_name)}</span>
                     </div>
                 </td>
-                <td class="px-4 py-3 text-sm text-text-muted font-mono">${i.hsn_code || '—'}</td>
-                <td class="px-4 py-3 text-center font-bold ${qtyColor}">${i.current_quantity} ${i.unit}</td>
-                <td class="px-4 py-3 text-center text-sm text-text-muted">${i.minimum_quantity} ${i.unit}</td>
+                <td class="px-4 py-3 text-sm text-text-muted font-mono">${escapeHtml(i.hsn_code || '—')}</td>
+                <td class="px-4 py-3 text-center font-bold ${qtyColor}">${i.current_quantity} ${escapeHtml(i.unit)}</td>
+                <td class="px-4 py-3 text-center text-sm text-text-muted">${i.minimum_quantity} ${escapeHtml(i.unit)}</td>
                 <td class="px-4 py-3 text-right text-sm text-text-main">${formatRupee(i.purchase_price)}</td>
                 <td class="px-4 py-3 text-right text-sm text-text-main">${formatRupee(i.selling_price)}</td>
                 <td class="px-4 py-3 text-center">
-                    <button onclick="openStockIn(${i.id},'${i.product_name}')"
-                            class="btn btn-outline btn-sm text-xs">
-                        <i class="ph ph-plus mr-1"></i> Stock In
-                    </button>
+                    <div class="inline-flex items-center gap-1.5">
+                        <button onclick="openStockIn(${i.id})" class="btn btn-outline btn-sm text-xs" title="Add stock">
+                            <i class="ph ph-plus mr-1"></i> In
+                        </button>
+                        <button onclick="openStockOut(${i.id})" class="btn btn-outline btn-sm text-xs text-danger border-red-200 hover:bg-red-50" title="Deduct stock">
+                            <i class="ph ph-minus mr-1"></i> Out
+                        </button>
+                        <button onclick="openMovements(${i.id})" class="btn btn-outline btn-sm text-xs" title="History">
+                            <i class="ph ph-clock-counter-clockwise"></i>
+                        </button>
+                        <button onclick="deleteStockItem(${i.id})" class="text-danger hover:bg-red-50 p-1.5 rounded-lg" title="Delete product">
+                            <i class="ph ph-trash text-base"></i>
+                        </button>
+                    </div>
                 </td>
             </tr>`;
         }).join('');
@@ -225,7 +321,16 @@ async function saveItem() {
                 purchase_price:   document.getElementById('si-buy').value  || 0,
                 selling_price:    document.getElementById('si-sell').value || 0 })});
         const data = await res.json();
-        if (data.success) { showToast('Product added!','success'); closeAddItem(); loadInventory(); }
+        if (data.success) {
+            showToast('Product added!','success');
+            document.getElementById('si-name').value = '';
+            document.getElementById('si-hsn').value = '';
+            document.getElementById('si-qty').value = '';
+            document.getElementById('si-min').value = '';
+            document.getElementById('si-buy').value = '';
+            document.getElementById('si-sell').value = '';
+            closeAddItem(); loadInventory();
+        }
         else { showToast(data.message,'error'); }
     } catch(e) { showToast('Server error','error'); }
     finally { btn.disabled = false; btn.innerText = 'Add to Inventory'; }
@@ -243,10 +348,38 @@ async function saveStockIn() {
                 quantity: qty, note: document.getElementById('sin-note').value,
                 date: document.getElementById('sin-date').value })});
         const data = await res.json();
-        if (data.success) { showToast(data.message,'success'); closeStockIn(); loadInventory(); }
+        if (data.success) { showToast(data.message,'success'); document.getElementById('sin-qty').value = ''; document.getElementById('sin-note').value = ''; closeStockIn(); loadInventory(); }
         else { showToast(data.message,'error'); }
     } catch(e) { showToast('Server error','error'); }
     finally { btn.disabled = false; btn.innerText = 'Add Stock'; }
+}
+
+async function saveStockOut() {
+    const qty = document.getElementById('sout-qty').value;
+    if (!qty || parseFloat(qty) <= 0) { showToast('Enter valid quantity','error'); return; }
+    const btn = document.getElementById('save-sout-btn');
+    btn.disabled = true; btn.innerText = 'Saving...';
+    try {
+        const res = await fetch('/api/inventory/stock-out', {method:'POST',
+            headers:{'Content-Type':'application/json'},
+            body: JSON.stringify({ user_id: getUserId(), item_id: selectedItemId,
+                quantity: qty, note: document.getElementById('sout-note').value,
+                date: document.getElementById('sout-date').value })});
+        const data = await res.json();
+        if (data.success) { showToast(data.message,'success'); document.getElementById('sout-qty').value = ''; document.getElementById('sout-note').value = ''; closeStockOut(); loadInventory(); }
+        else { showToast(data.message,'error'); }
+    } catch(e) { showToast('Server error','error'); }
+    finally { btn.disabled = false; btn.innerText = 'Deduct Stock'; }
+}
+
+async function deleteStockItem(id) {
+    if (!confirm('Delete this product from inventory?')) return;
+    try {
+        const res = await fetch(`/api/inventory/${id}?user_id=${encodeURIComponent(getUserId())}`, { method: 'DELETE' });
+        const data = await res.json();
+        if (data.success) { showToast('Product deleted', 'success'); loadInventory(); }
+        else { showToast(data.message || 'Failed to delete', 'error'); }
+    } catch(e) { showToast('Server error', 'error'); }
 }
 </script>
 {% endblock %}

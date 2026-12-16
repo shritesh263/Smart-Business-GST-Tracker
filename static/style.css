@@ -38,6 +38,10 @@
   border-left-color: #F59E0B; /* Warning color */
 }
 
+.toast.info {
+  border-left-color: #3B82F6; /* Info color */
+}
+
 @keyframes slideIn {
   from { transform: translateX(100%); opacity: 0; }
   to { transform: translateX(0); opacity: 1; }

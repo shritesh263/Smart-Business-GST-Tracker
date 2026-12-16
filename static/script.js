@@ -3,11 +3,29 @@
 const API_BASE_URL = '/api';
 
 function formatRupee(amount) {
-    if(amount === undefined || amount === null) return '₹0.00';
+    if (amount === undefined || amount === null || isNaN(parseFloat(amount))) return '₹0.00';
     return '₹' + parseFloat(amount).toLocaleString('en-IN', {
         minimumFractionDigits: 2,
         maximumFractionDigits: 2
     });
+}
+
+function escapeHtml(str) {
+    if (str === undefined || str === null) return '';
+    return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+}
+
+function formatIndianDate(iso) {
+    if (!iso) return '';
+    const normalized = /^\d{4}-\d{2}-\d{2}$/.test(iso) ? `${iso}T00:00:00` : iso;
+    const d = new Date(normalized);
+    if (isNaN(d.getTime())) return iso;
+    return d.toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' });
 }
 
 function showToast(message, type = 'success') {

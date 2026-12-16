@@ -162,7 +162,9 @@ async function saveEntry() {
 
 async function loadEntries() {
     const userId    = getUserId();
-    const entryDate = document.getElementById('view-date').value;
+    const dateInput = document.getElementById('view-date');
+    if (!dateInput.value) dateInput.valueAsDate = new Date();
+    const entryDate = dateInput.value;
     try {
         const res  = await fetch(`/api/cashbook?user_id=${userId}&date=${entryDate}`);
         const data = await res.json();
@@ -180,18 +182,33 @@ async function loadEntries() {
             ? '<li class="px-4 py-8 text-center text-text-muted text-sm">No entries for this date</li>'
             : entries.map(e => `
                 <li class="px-4 py-3 hover:bg-gray-50">
-                    <div class="flex justify-between items-start">
-                        <div>
-                            <p class="text-sm font-semibold text-text-main">${e.description || '(No description)'}</p>
-                            <p class="text-xs text-text-muted mt-0.5">${MODE_LABELS[e.payment_mode] || e.payment_mode}</p>
+                    <div class="flex justify-between items-start gap-2">
+                        <div class="flex-1">
+                            <p class="text-sm font-semibold text-text-main">${escapeHtml(e.description || '(No description)')}</p>
+                            <p class="text-xs text-text-muted mt-0.5">${MODE_LABELS[e.payment_mode] || escapeHtml(e.payment_mode)}</p>
                         </div>
-                        <p class="text-sm font-bold ${color} shrink-0 ml-2">${formatRupee(e.amount)}</p>
+                        <div class="flex items-center gap-2 shrink-0">
+                            <p class="text-sm font-bold ${color}">${formatRupee(e.amount)}</p>
+                            <button onclick="deleteCashbookEntry(${e.id})" class="text-danger hover:bg-red-50 p-1 rounded" title="Delete entry">
+                                <i class="ph ph-trash text-sm"></i>
+                            </button>
+                        </div>
                     </div>
                 </li>`).join('');
 
         document.getElementById('in-list').innerHTML  = renderList(inEntries, 'text-success');
         document.getElementById('out-list').innerHTML = renderList(outEntries, 'text-danger');
     } catch(e) { showToast('Failed to load cashbook','error'); }
+}
+
+async function deleteCashbookEntry(id) {
+    if (!confirm('Delete this cashbook entry?')) return;
+    try {
+        const res = await fetch(`/api/cashbook/${id}?user_id=${encodeURIComponent(getUserId())}`, { method: 'DELETE' });
+        const data = await res.json();
+        if (data.success) { showToast('Entry deleted', 'success'); loadEntries(); }
+        else { showToast(data.message || 'Failed to delete', 'error'); }
+    } catch (e) { showToast('Server error', 'error'); }
 }
 </script>
 {% endblock %}

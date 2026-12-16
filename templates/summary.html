@@ -37,7 +37,7 @@
 </div>
 
 <div id="print-area">
-    <div class="hidden print-only mb-8 border-b-2 border-primary pb-4">
+    <div class="hidden print:block mb-8 border-b-2 border-primary pb-4">
         <h2 class="text-3xl font-black text-text-main uppercase">GST Monthly Summary Report</h2>
         <p class="text-text-muted mt-1 text-lg">Period: <strong id="print-month-label"></strong></p>
     </div>
@@ -108,7 +108,7 @@
         </div>
         <div class="form-group mb-0">
             <label class="form-label">Return Type</label>
-            <select id="pen-type" class="form-control">
+            <select id="pen-type" class="form-control" onchange="calcPenalty()">
                 <option value="GSTR-3B">GSTR-3B</option>
                 <option value="GSTR-1">GSTR-1</option>
                 <option value="GSTR-9">GSTR-9</option>
@@ -117,7 +117,7 @@
         </div>
     </div>
 
-    <div id="penalty-result" class="hidden grid grid-cols-1 md:grid-cols-3 gap-4 p-5 bg-red-50 border border-red-200 rounded-xl">
+    <div id="penalty-result" class="hidden grid-cols-1 md:grid-cols-3 gap-4 p-5 bg-red-50 border border-red-200 rounded-xl">
         <div class="text-center">
             <p class="text-xs font-bold uppercase tracking-widest text-red-500 mb-1">Late Fee</p>
             <p id="p-fee" class="text-2xl font-bold text-red-700">₹0</p>
@@ -140,6 +140,7 @@
 {% block scripts %}
 <script>
     let myChart = null;
+    let penaltyTimer = null;
 
     document.addEventListener('DOMContentLoaded', () => {
         const today = new Date();
@@ -153,7 +154,7 @@
         const monthVal = document.getElementById('summary-month').value;
         if (!userId || !monthVal) return;
         document.getElementById('print-month-label').innerText =
-            new Date(monthVal+'-01').toLocaleDateString('en-IN', {month:'long',year:'numeric'});
+            new Date(monthVal+'-01T00:00:00').toLocaleDateString('en-IN', {month:'long',year:'numeric'});
         try {
             const res  = await fetch(`/api/summary?user_id=${userId}&month=${monthVal}`);
             const data = await res.json();
@@ -167,27 +168,42 @@
         } catch(e) { showToast('Failed to load summary', 'error'); }
     }
 
-    async function calcPenalty() {
-        const days   = parseInt(document.getElementById('pen-days').value) || 0;
-        const tax    = parseFloat(document.getElementById('pen-tax').value) || 0;
-        const retType = document.getElementById('pen-type').value;
+    function calcPenalty() {
+        clearTimeout(penaltyTimer);
+        const days = parseInt(document.getElementById('pen-days').value) || 0;
+        const tax  = parseFloat(document.getElementById('pen-tax').value) || 0;
+        const resultEl = document.getElementById('penalty-result');
         if (days <= 0 || tax < 0) {
-            document.getElementById('penalty-result').classList.add('hidden');
+            resultEl.classList.add('hidden');
+            resultEl.classList.remove('grid');
             return;
         }
-        try {
-            const res  = await fetch('/api/penalty', {method:'POST',
-                headers:{'Content-Type':'application/json'},
-                body:JSON.stringify({days_late:days, tax_due:tax,
-                    user_id: getUserId(), return_type: retType})});
-            const data = await res.json();
-            if (data.success) {
-                document.getElementById('p-fee').innerText      = formatRupee(data.daily_penalty_component);
-                document.getElementById('p-interest').innerText = formatRupee(data.interest_component);
-                document.getElementById('p-total').innerText    = formatRupee(data.total_penalty);
-                document.getElementById('penalty-result').classList.remove('hidden');
-            }
-        } catch(e) { console.error(e); }
+        // Instant UI update
+        const dailyFee = days * 50;
+        const interest = (tax * 0.18 * days) / 365;
+        const total = dailyFee + interest;
+        document.getElementById('p-fee').innerText      = formatRupee(dailyFee);
+        document.getElementById('p-interest').innerText = formatRupee(interest);
+        document.getElementById('p-total').innerText    = formatRupee(total);
+        resultEl.classList.remove('hidden');
+        resultEl.classList.add('grid');
+
+        // Debounced backend sync & log
+        penaltyTimer = setTimeout(async () => {
+            const retType = document.getElementById('pen-type').value;
+            try {
+                const res  = await fetch('/api/penalty', {method:'POST',
+                    headers:{'Content-Type':'application/json'},
+                    body:JSON.stringify({days_late:days, tax_due:tax,
+                        user_id: getUserId(), return_type: retType})});
+                const data = await res.json();
+                if (data.success) {
+                    document.getElementById('p-fee').innerText      = formatRupee(data.daily_penalty_component);
+                    document.getElementById('p-interest').innerText = formatRupee(data.interest_component);
+                    document.getElementById('p-total').innerText    = formatRupee(data.total_penalty);
+                }
+            } catch(e) { console.error(e); }
+        }, 400);
     }
 
     function updateChart(chartData) {
