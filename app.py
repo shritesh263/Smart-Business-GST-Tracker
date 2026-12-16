@@ -259,8 +259,180 @@ def _parse_date(value, default=None):
 
 
 # ============================================================
-# Seed Data
+# Seed Data & Demo Seeding
 # ============================================================
+
+def seed_demo_customers_for_user(user_id):
+    """Populate realistic Indian SME demo customers with details and transactions."""
+    if not user_id or Customer.query.filter_by(user_id=user_id).count() > 0:
+        return 0
+    today_dt = date.today()
+    demo_specs = [
+        {
+            "name": "Suresh Traders",
+            "phone": "9876543210",
+            "email": "suresh.traders@example.com",
+            "address": "Shop 14, APMC Market Yard, Pune, Maharashtra - 411037",
+            "gst_number": "27AABCS1429B1Z5",
+            "txns": [
+                ("sale", 18500.0, "Wholesale grocery & FMCG supply", today_dt - timedelta(days=12)),
+                ("sale", 6500.0, "Refill stock invoice #INV-204", today_dt - timedelta(days=4)),
+                ("payment_received", 10000.0, "UPI partial settlement", today_dt - timedelta(days=2)),
+            ],
+            "reminder": (15000.0, today_dt + timedelta(days=3), "Follow up for remaining balance"),
+        },
+        {
+            "name": "Mehta Electronics Pvt Ltd",
+            "phone": "9820112233",
+            "email": "billing@mehtaelectronics.in",
+            "address": "42 Lamington Road, Grant Road East, Mumbai - 400007",
+            "gst_number": "27AAACM9876K1Z2",
+            "txns": [
+                ("sale", 32000.0, "LED displays & accessories lot", today_dt - timedelta(days=18)),
+                ("payment_received", 20000.0, "NEFT advance payment", today_dt - timedelta(days=10)),
+            ],
+            "reminder": (12000.0, today_dt - timedelta(days=2), "Overdue invoice #INV-189"),
+        },
+        {
+            "name": "Ananya Fashion Boutique",
+            "phone": "9765432109",
+            "email": "ananya.boutique@example.com",
+            "address": "78 MG Road, Camp, Bengaluru, Karnataka - 560001",
+            "gst_number": "29AADFA4521P1Z8",
+            "txns": [
+                ("sale", 8400.0, "Cotton garments & packaging", today_dt - timedelta(days=9)),
+                ("payment_received", 8400.0, "Full payment via bank transfer", today_dt - timedelta(days=3)),
+            ],
+            "reminder": None,
+        },
+        {
+            "name": "Kisan Agro & Kirana",
+            "phone": "9422019283",
+            "email": "kisan.agro@example.com",
+            "address": "Plot 9, Station Road, Nashik, Maharashtra - 422001",
+            "gst_number": "27ABCFK7712M1Z9",
+            "txns": [
+                ("sale", 9500.0, "Rice, sugar & spices bulk order", today_dt - timedelta(days=7)),
+                ("payment_received", 2000.0, "Cash advance on delivery", today_dt - timedelta(days=6)),
+            ],
+            "reminder": (7500.0, today_dt + timedelta(days=7), "Monthly credit settlement"),
+        },
+        {
+            "name": "Verma Hardware & Electricals",
+            "phone": "9911223344",
+            "email": "verma.hardware@example.com",
+            "address": "G-12, Sector 18 Market, Noida, Uttar Pradesh - 201301",
+            "gst_number": "09AAECV3310R1Z1",
+            "txns": [
+                ("sale", 14200.0, "Tools, LED bulbs & wiring kits", today_dt - timedelta(days=5)),
+                ("payment_received", 5000.0, "Cheque received", today_dt - timedelta(days=1)),
+            ],
+            "reminder": None,
+        },
+    ]
+
+    for spec in demo_specs:
+        cust = Customer(
+            user_id=user_id,
+            name=spec["name"],
+            phone=spec["phone"],
+            email=spec["email"],
+            address=spec["address"],
+            gst_number=spec["gst_number"],
+        )
+        db.session.add(cust)
+        db.session.flush()
+        for ttype, amt, desc, dt in spec["txns"]:
+            db.session.add(CustomerTransaction(
+                customer_id=cust.id,
+                user_id=user_id,
+                txn_type=ttype,
+                amount=amt,
+                description=desc,
+                txn_date=dt,
+            ))
+        if spec["reminder"]:
+            r_amt, r_date, r_note = spec["reminder"]
+            db.session.add(PaymentReminder(
+                user_id=user_id,
+                customer_id=cust.id,
+                amount_due=r_amt,
+                due_date=r_date,
+                status="overdue" if r_date < today_dt else "pending",
+                note=r_note,
+            ))
+    db.session.commit()
+    return len(demo_specs)
+
+
+def seed_demo_account():
+    """Create a pre-populated demo business account for 1-click exploration."""
+    demo_email = "demo@gsttracker.in"
+    existing = User.query.filter(func.lower(User.email) == demo_email).first()
+    if existing:
+        if Customer.query.filter_by(user_id=existing.user_id).count() == 0:
+            seed_demo_customers_for_user(existing.user_id)
+        return
+
+    demo_uid = "demo-user-001"
+    user = User(
+        user_id=demo_uid,
+        name="Ramesh Kumar",
+        email=demo_email,
+        password=generate_password_hash("demo1234"),
+        business_name="Shree Ganesh Traders",
+        business_type="goods",
+        turnover=2800000.0,
+        gst_number="27AABCR5512H1Z3",
+    )
+    db.session.add(user)
+    db.session.flush()
+
+    today_dt = date.today()
+    sample_sales = [
+        ("Mobile Phone", "8517", 24000, 18, today_dt),
+        ("Cotton Shirt", "6205", 8500, 12, today_dt - timedelta(days=2)),
+        ("LED Bulb", "8539", 6000, 12, today_dt - timedelta(days=5)),
+        ("Laptop", "8471", 45000, 18, (today_dt.replace(day=1) - timedelta(days=10))),
+        ("Furniture", "9403", 28000, 18, (today_dt.replace(day=1) - timedelta(days=40))),
+    ]
+    for prod, hsn, amt, rate, dt in sample_sales:
+        gst_amt = round(amt * rate / 100, 2)
+        db.session.add(Sale(
+            user_id=demo_uid, product=prod, hsn_code=hsn,
+            amount=amt, gst_rate=rate, gst_amount=gst_amt,
+            total=amt + gst_amt, sale_date=dt,
+        ))
+
+    sample_expenses = [
+        ("Shop Rent", "Monthly showroom rent", 12000, today_dt.replace(day=2)),
+        ("Electricity Bill", "Shop power bill", 2400, today_dt),
+        ("Stock Purchase", "Wholesale replenishment", 18000, (today_dt.replace(day=1) - timedelta(days=12))),
+    ]
+    for cat, desc, amt, dt in sample_expenses:
+        db.session.add(Expense(user_id=demo_uid, category=cat, description=desc, amount=amt, expense_date=dt))
+
+    sample_stock = [
+        ("Basmati Rice (25kg)", "1006", "bag", 35, 10, 1450, 1800),
+        ("LED Bulb 9W", "8539", "piece", 6, 15, 65, 110),
+        ("Cotton Shirt (M)", "6205", "piece", 0, 10, 380, 699),
+        ("USB-C Fast Charger", "8504", "piece", 22, 8, 290, 599),
+    ]
+    for pname, hsn, unit, cur_q, min_q, bp, sp in sample_stock:
+        db.session.add(StockItem(
+            user_id=demo_uid, product_name=pname, hsn_code=hsn, unit=unit,
+            current_quantity=cur_q, minimum_quantity=min_q,
+            purchase_price=bp, selling_price=sp,
+        ))
+
+    db.session.add_all([
+        CashBook(user_id=demo_uid, entry_type="cash_in", amount=8500, description="Counter sales", payment_mode="upi", entry_date=today_dt),
+        CashBook(user_id=demo_uid, entry_type="cash_in", amount=4200, description="Walk-in cash sales", payment_mode="cash", entry_date=today_dt),
+        CashBook(user_id=demo_uid, entry_type="cash_out", amount=1500, description="Transport & tea", payment_mode="cash", entry_date=today_dt),
+    ])
+    db.session.commit()
+    seed_demo_customers_for_user(demo_uid)
+
 
 def seed_data():
     try:
@@ -300,6 +472,8 @@ def seed_data():
                 for p, h, r, e in products
             ])
             db.session.commit()
+
+        seed_demo_account()
     except Exception:
         db.session.rollback()
 
@@ -394,6 +568,7 @@ def register():
     try:
         db.session.add(user)
         db.session.commit()
+        seed_demo_customers_for_user(new_uid)
         return jsonify({"success": True, "message": "Registered successfully. Please login.",
                         "user_id": new_uid}), 201
     except Exception as e:
@@ -796,6 +971,41 @@ def _clean_pdf_text(text):
     return cleaned.encode("latin-1", "replace").decode("latin-1")
 
 
+def _number_to_words_inr(num):
+    num = int(round(num))
+    if num <= 0:
+        return "Zero"
+    ones = ["", "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine",
+            "Ten", "Eleven", "Twelve", "Thirteen", "Fourteen", "Fifteen", "Sixteen",
+            "Seventeen", "Eighteen", "Nineteen"]
+    tens = ["", "", "Twenty", "Thirty", "Forty", "Fifty", "Sixty", "Seventy", "Eighty", "Ninety"]
+
+    def two_digits(n):
+        if n < 20:
+            return ones[n]
+        return (tens[n // 10] + (" " + ones[n % 10] if n % 10 else "")).strip()
+
+    parts = []
+    if num >= 10000000:
+        parts.append(_number_to_words_inr(num // 10000000) + " Crore")
+        num %= 10000000
+    if num >= 100000:
+        parts.append(two_digits(num // 100000) + " Lakh")
+        num %= 100000
+    if num >= 1000:
+        parts.append(two_digits(num // 1000) + " Thousand")
+        num %= 1000
+    if num >= 100:
+        parts.append(ones[num // 100] + " Hundred")
+        num %= 100
+    if num > 0:
+        if parts:
+            parts.append("and " + two_digits(num))
+        else:
+            parts.append(two_digits(num))
+    return " ".join(parts).strip()
+
+
 def _generate_fpdf_invoice(invoice_obj):
     pdf = FPDF()
     pdf.set_auto_page_break(auto=True, margin=15)
@@ -804,27 +1014,29 @@ def _generate_fpdf_invoice(invoice_obj):
     # Header
     pdf.set_font("Helvetica", "B", 18)
     pdf.set_text_color(79, 70, 229)
-    pdf.cell(110, 10, _clean_pdf_text(invoice_obj.seller_name or "Your Business"))
+    pdf.cell(115, 9, _clean_pdf_text(invoice_obj.seller_name or "Your Business"))
     pdf.set_text_color(17, 24, 39)
-    pdf.cell(0, 10, "TAX INVOICE", align="R", new_x="LMARGIN", new_y="NEXT")
+    pdf.cell(0, 9, "TAX INVOICE", align="R", new_x="LMARGIN", new_y="NEXT")
 
     pdf.set_font("Helvetica", "", 9)
     pdf.set_text_color(75, 85, 99)
-    seller_addr = _clean_pdf_text(invoice_obj.seller_address or "Seller Address")
+    seller_addr = _clean_pdf_text(invoice_obj.seller_address or "Seller Address").replace("\n", ", ")
     inv_no = _clean_pdf_text(invoice_obj.invoice_no or invoice_obj.invoice_id)
     inv_dt = invoice_obj.invoice_date.strftime("%d-%m-%Y") if invoice_obj.invoice_date else date.today().strftime("%d-%m-%Y")
-    pdf.cell(110, 5, seller_addr)
+    pdf.cell(115, 5, seller_addr[:65])
     pdf.cell(0, 5, f"Invoice No: #{inv_no}", align="R", new_x="LMARGIN", new_y="NEXT")
-    pdf.cell(110, 5, f"GSTIN: {_clean_pdf_text(invoice_obj.seller_gstin or 'Not Provided')}")
+    pdf.cell(115, 5, f"GSTIN: {_clean_pdf_text(invoice_obj.seller_gstin or 'Not Provided')}")
     pdf.cell(0, 5, f"Date: {inv_dt}", align="R", new_x="LMARGIN", new_y="NEXT")
 
     pdf.ln(4)
     pdf.set_draw_color(79, 70, 229)
+    pdf.set_line_width(0.6)
     pdf.line(10, pdf.get_y(), 200, pdf.get_y())
+    pdf.set_line_width(0.2)
     pdf.ln(5)
 
     # Buyer info
-    pdf.set_font("Helvetica", "B", 9)
+    pdf.set_font("Helvetica", "B", 8)
     pdf.set_text_color(107, 114, 128)
     pdf.cell(0, 5, "BILLED TO", new_x="LMARGIN", new_y="NEXT")
     pdf.set_font("Helvetica", "B", 11)
@@ -841,6 +1053,7 @@ def _generate_fpdf_invoice(invoice_obj):
     widths = [8, 54, 18, 14, 22, 24, 14, 22, 24]
     headers = ["#", "Product/Service", "HSN", "Qty", "Rate", "Taxable", "GST%", "GST Amt", "Total"]
     pdf.set_fill_color(243, 244, 246)
+    pdf.set_draw_color(209, 213, 219)
     pdf.set_font("Helvetica", "B", 8)
     pdf.set_text_color(55, 65, 81)
     for w, h in zip(widths, headers):
@@ -878,30 +1091,39 @@ def _generate_fpdf_invoice(invoice_obj):
     if not items:
         pdf.cell(sum(widths), 8, "No line items recorded.", border=1, align="C", new_x="LMARGIN", new_y="NEXT")
 
-    pdf.ln(5)
+    pdf.ln(6)
     grand_total = (subtotal + total_gst) if items else float(invoice_obj.grand_total or 0)
     disp_subtotal = subtotal if items else float(invoice_obj.subtotal or 0)
     disp_gst = total_gst if items else float(invoice_obj.total_gst or 0)
 
+    # Amount in words + Totals side-by-side
+    y_start = pdf.get_y()
+    pdf.set_font("Helvetica", "B", 8)
+    pdf.set_text_color(107, 114, 128)
+    pdf.cell(110, 5, "AMOUNT IN WORDS", new_x="LMARGIN", new_y="NEXT")
+    pdf.set_font("Helvetica", "I", 9)
+    pdf.set_text_color(17, 24, 39)
+    pdf.multi_cell(110, 5, f"Rupees {_number_to_words_inr(grand_total)} Only")
+
+    pdf.set_xy(130, y_start)
     pdf.set_font("Helvetica", "", 9)
-    pdf.cell(130, 6, "")
-    pdf.cell(35, 6, "Total Taxable:", align="L")
-    pdf.cell(25, 6, f"Rs.{disp_subtotal:.2f}", align="R", new_x="LMARGIN", new_y="NEXT")
-    pdf.cell(130, 6, "")
-    pdf.cell(35, 6, "Total GST:", align="L")
-    pdf.cell(25, 6, f"Rs.{disp_gst:.2f}", align="R", new_x="LMARGIN", new_y="NEXT")
+    pdf.cell(40, 6, "Total Taxable:", align="L")
+    pdf.cell(30, 6, f"Rs.{disp_subtotal:,.2f}", align="R", new_x="LMARGIN", new_y="NEXT")
+    pdf.set_x(130)
+    pdf.cell(40, 6, "Total GST:", align="L")
+    pdf.cell(30, 6, f"Rs.{disp_gst:,.2f}", align="R", new_x="LMARGIN", new_y="NEXT")
+    pdf.set_x(130)
     pdf.set_font("Helvetica", "B", 11)
     pdf.set_text_color(79, 70, 229)
-    pdf.cell(130, 8, "")
-    pdf.cell(35, 8, "Grand Total:", align="L")
-    total_str = _clean_pdf_text(invoice_obj.total_amount) if not items and invoice_obj.total_amount else f"Rs.{grand_total:.2f}"
-    pdf.cell(25, 8, total_str, align="R", new_x="LMARGIN", new_y="NEXT")
+    pdf.cell(40, 8, "Grand Total:", align="L")
+    total_str = _clean_pdf_text(invoice_obj.total_amount) if not items and invoice_obj.total_amount else f"Rs.{grand_total:,.2f}"
+    pdf.cell(30, 8, total_str, align="R", new_x="LMARGIN", new_y="NEXT")
 
-    pdf.ln(14)
+    pdf.ln(16)
     pdf.set_font("Helvetica", "", 9)
     pdf.set_text_color(107, 114, 128)
     pdf.cell(0, 5, f"For {_clean_pdf_text(invoice_obj.seller_name or 'Your Business')}", align="R", new_x="LMARGIN", new_y="NEXT")
-    pdf.ln(8)
+    pdf.ln(10)
     pdf.set_text_color(17, 24, 39)
     pdf.cell(0, 5, "Authorized Signatory", align="R", new_x="LMARGIN", new_y="NEXT")
 
@@ -909,22 +1131,24 @@ def _generate_fpdf_invoice(invoice_obj):
 
 
 def generate_invoice_pdf(invoice_obj):
+    if FPDF is not None:
+        return _generate_fpdf_invoice(invoice_obj)
+
     html_content = invoice_obj.html_content or '<h1>Invoice</h1>'
     path_wk = r"C:\Program Files\wkhtmltopdf\bin\wkhtmltopdf.exe"
     wk_bin = path_wk if os.path.exists(path_wk) else shutil.which("wkhtmltopdf")
     opts = {'enable-local-file-access': None, 'encoding': 'UTF-8', 'quiet': ''}
-
     if wk_bin:
-        try:
-            config = pdfkit.configuration(wkhtmltopdf=wk_bin)
-            return pdfkit.from_string(html_content, False, options=opts, configuration=config)
-        except Exception:
-            pass
-
-    if FPDF is not None:
-        return _generate_fpdf_invoice(invoice_obj)
+        config = pdfkit.configuration(wkhtmltopdf=wk_bin)
+        return pdfkit.from_string(html_content, False, options=opts, configuration=config)
 
     raise RuntimeError("No PDF generator backend available (install fpdf2 or wkhtmltopdf)")
+
+
+@app.route('/api/invoice/email-status', methods=['GET'])
+def invoice_email_status():
+    from email_helper import get_email_config_status
+    return jsonify({"success": True, **get_email_config_status()}), 200
 
 
 @app.route('/invoice/download/<invoice_id>', methods=['GET'])
@@ -964,7 +1188,8 @@ def send_invoice_email_route():
         total_amount=invoice.total_amount or '0',
         pdf_bytes=generate_invoice_pdf(invoice),
         custom_message=custom_message)
-    return jsonify(result), 200 if result['success'] else 500
+    status_code = 200 if result['success'] else (400 if result.get('configured') is False else 500)
+    return jsonify(result), status_code
 
 
 # ============================================================
@@ -1055,10 +1280,22 @@ def get_customers():
         balance = sales_amt - payments_amt
         result.append({"id": c.id, "name": c.name, "phone": c.phone or '',
                         "email": c.email or '', "address": c.address or '',
-                        "balance": round(balance, 2)})
+                        "gst_number": c.gst_number or '', "balance": round(balance, 2)})
     total_outstanding = sum(r['balance'] for r in result if r['balance'] > 0)
     return jsonify({"success": True, "customers": result,
                     "total_outstanding": round(total_outstanding, 2)}), 200
+
+
+@app.route('/api/customers/seed-demo', methods=['POST'])
+def seed_demo_customers_route():
+    data = request.json or {}
+    user_id = str(data.get('user_id', '')).strip()
+    if not user_id:
+        return jsonify({"success": False, "message": "user_id required"}), 400
+    added = seed_demo_customers_for_user(user_id)
+    if added == 0:
+        return jsonify({"success": True, "added": 0, "message": "Customers already exist for this account."}), 200
+    return jsonify({"success": True, "added": added, "message": f"Added {added} demo customers with sample transactions!"}), 201
 
 
 @app.route('/api/customers/add', methods=['POST'])

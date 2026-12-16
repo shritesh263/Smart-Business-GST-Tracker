@@ -26,6 +26,24 @@ from dotenv import load_dotenv
 import os
 
 
+def get_email_config_status():
+    """Returns whether SMTP credentials are configured in environment / .env."""
+    load_dotenv()
+    sender_email = os.getenv("SENDER_EMAIL", "").strip()
+    app_password = os.getenv("SENDER_APP_PASSWORD", "").strip()
+    configured = (
+        bool(sender_email)
+        and sender_email != "your_email@gmail.com"
+        and bool(app_password)
+        and app_password != "your_16_digit_app_password"
+    )
+    return {
+        "configured": configured,
+        "sender_email": sender_email if configured else "",
+        "smtp_host": os.getenv("SMTP_HOST", "smtp.gmail.com").strip() or "smtp.gmail.com",
+    }
+
+
 def send_invoice_email(receiver_email, buyer_name, seller_name,
                        invoice_number, total_amount, pdf_bytes, custom_message=""):
     """
@@ -47,23 +65,29 @@ def send_invoice_email(receiver_email, buyer_name, seller_name,
     load_dotenv()
     sender_email = os.getenv("SENDER_EMAIL", "").strip()
     app_password = os.getenv("SENDER_APP_PASSWORD", "").strip()
+    smtp_host = os.getenv("SMTP_HOST", "smtp.gmail.com").strip() or "smtp.gmail.com"
+    try:
+        smtp_port = int(os.getenv("SMTP_PORT", "587").strip() or "587")
+    except ValueError:
+        smtp_port = 587
 
     # Guard: missing credentials
     if not sender_email or sender_email == "your_email@gmail.com":
         return {
             "success": False,
+            "configured": False,
             "message": (
                 "Sender email not configured. "
-                "Open .env and set SENDER_EMAIL to your Gmail address."
+                "Create a .env file from .env.example and set SENDER_EMAIL to your Gmail address."
             )
         }
     if not app_password or app_password == "your_16_digit_app_password":
         return {
             "success": False,
+            "configured": False,
             "message": (
                 "Gmail App Password not configured. "
-                "Open .env, set SENDER_APP_PASSWORD. "
-                "Generate one at: myaccount.google.com → Security → App Passwords."
+                "Set SENDER_APP_PASSWORD in .env (myaccount.google.com → Security → App Passwords)."
             )
         }
 
@@ -105,22 +129,27 @@ This is a system generated email from GST Compliance Tracker.
     )
     msg.attach(part)
 
-    # ── Send via Gmail SMTP ───────────────────────────────────────────────────
-    # Primary: port 587 with STARTTLS
+    # ── Send via SMTP ────────────────────────────────────────────────────────
+    # Primary: configured port (default 587 STARTTLS)
     # Fallback: port 465 with SSL (if 587 is blocked on the network)
     try:
-        server = smtplib.SMTP("smtp.gmail.com", 587, timeout=15)
-        server.ehlo()
-        server.starttls()
-        server.ehlo()
+        if smtp_port == 465:
+            server = smtplib.SMTP_SSL(smtp_host, 465, timeout=15)
+            server.ehlo()
+        else:
+            server = smtplib.SMTP(smtp_host, smtp_port, timeout=15)
+            server.ehlo()
+            server.starttls()
+            server.ehlo()
         server.login(sender_email, app_password)
         server.sendmail(sender_email, receiver_email, msg.as_string())
         server.quit()
-        return {"success": True, "message": "Email sent successfully"}
+        return {"success": True, "configured": True, "message": "Email sent successfully"}
 
     except smtplib.SMTPAuthenticationError:
         return {
             "success": False,
+            "configured": True,
             "message": (
                 "Gmail authentication failed. "
                 "Check that SENDER_APP_PASSWORD in .env is a valid App Password "
@@ -131,12 +160,12 @@ This is a system generated email from GST Compliance Tracker.
     except (ConnectionRefusedError, smtplib.SMTPConnectError, OSError):
         # Port 587 blocked — retry on port 465 with SSL
         try:
-            server_ssl = smtplib.SMTP_SSL("smtp.gmail.com", 465, timeout=15)
+            server_ssl = smtplib.SMTP_SSL(smtp_host, 465, timeout=15)
             server_ssl.ehlo()
             server_ssl.login(sender_email, app_password)
             server_ssl.sendmail(sender_email, receiver_email, msg.as_string())
             server_ssl.quit()
-            return {"success": True, "message": "Email sent successfully (via port 465)"}
+            return {"success": True, "configured": True, "message": "Email sent successfully (via port 465)"}
         except smtplib.SMTPAuthenticationError:
             return {
                 "success": False,

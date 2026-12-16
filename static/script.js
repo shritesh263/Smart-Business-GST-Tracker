@@ -76,16 +76,42 @@ function getUserId() {
     return localStorage.getItem('gst_user_id');
 }
 
-// Ensure mobile sidebar toggle works
+function isDarkMode() {
+    return document.documentElement.classList.contains('dark');
+}
+
+function applyTheme(theme) {
+    const dark = theme === 'dark';
+    document.documentElement.classList.toggle('dark', dark);
+    try {
+        localStorage.setItem('gst_theme', dark ? 'dark' : 'light');
+    } catch (e) {}
+    updateThemeButtons(dark);
+    window.dispatchEvent(new CustomEvent('themechange', { detail: { theme: dark ? 'dark' : 'light' } }));
+}
+
+function toggleTheme() {
+    applyTheme(isDarkMode() ? 'light' : 'dark');
+}
+
+function updateThemeButtons(dark) {
+    document.querySelectorAll('[data-theme-toggle]').forEach(btn => {
+        const icon = btn.querySelector('[data-theme-icon]');
+        const label = btn.querySelector('[data-theme-label]');
+        if (icon) {
+            icon.className = dark ? 'ph ph-sun text-lg text-amber-400' : 'ph ph-moon text-lg';
+        }
+        if (label) {
+            label.textContent = dark ? 'Light Mode' : 'Dark Mode';
+        }
+        btn.setAttribute('aria-label', dark ? 'Switch to Light Mode' : 'Switch to Dark Mode');
+        btn.title = dark ? 'Switch to Light Mode' : 'Switch to Dark Mode';
+    });
+}
+
+// Ensure mobile sidebar toggle and theme toggle work
 document.addEventListener('DOMContentLoaded', () => {
-    const toggleBtn = document.querySelector('.mobile-toggle');
-    const sidebar = document.querySelector('.sidebar');
-    
-    if (toggleBtn && sidebar) {
-        toggleBtn.addEventListener('click', () => {
-            sidebar.classList.toggle('open');
-        });
-    }
+    updateThemeButtons(isDarkMode());
 
     // Set active nav link
     const currentPath = window.location.pathname;

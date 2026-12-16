@@ -9,6 +9,12 @@
 </head>
 <body class="bg-background flex items-center justify-center min-h-screen p-4 md:p-8">
 
+<!-- Top-right theme toggle -->
+<button type="button" onclick="toggleTheme()" data-theme-toggle class="fixed top-4 right-4 z-40 btn btn-outline !px-3 !py-2 gap-2 text-xs">
+    <i data-theme-icon class="ph ph-moon text-base"></i>
+    <span data-theme-label>Dark Mode</span>
+</button>
+
 <div class="w-full max-w-[440px] relative">
     <!-- Decorative background blobs -->
     <div class="absolute -top-12 -left-12 w-48 h-48 bg-primary/20 rounded-full blur-3xl -z-10"></div>
@@ -48,7 +54,13 @@
                     Login to Dashboard
                 </button>
             </form>
-            <div class="text-center mt-6 text-sm text-text-muted">
+            <div class="mt-4 pt-4 border-t border-border">
+                <button type="button" onclick="loginDemo()" id="demo-login-btn" class="btn btn-outline w-full text-xs">
+                    <i class="ph ph-sparkle text-primary mr-1.5 text-base"></i>
+                    Try Demo Account (Pre-loaded Business & Customers)
+                </button>
+            </div>
+            <div class="text-center mt-5 text-sm text-text-muted">
                 Don't have an account? 
                 <button onclick="toggleAuth()" class="text-primary font-semibold hover:text-primary-hover transition-colors">
                     Register here
@@ -154,6 +166,35 @@
         } finally {
             btn.disabled = false;
             btn.innerHTML = 'Login to Dashboard';
+        }
+    }
+
+    async function loginDemo() {
+        document.getElementById('login-email').value = 'demo@gsttracker.in';
+        document.getElementById('login-password').value = 'demo1234';
+        const btn = document.getElementById('demo-login-btn');
+        btn.disabled = true;
+        btn.innerHTML = '<i class="ph ph-spinner animate-spin mr-1.5 text-base"></i> Signing into demo...';
+        try {
+            const res = await fetch('/api/login', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ email: 'demo@gsttracker.in', password: 'demo1234' })
+            });
+            const data = await res.json();
+            if (res.ok && data.success) {
+                localStorage.setItem('gst_user_id', data.user_id);
+                localStorage.setItem('gst_user_name', data.name);
+                localStorage.setItem('gst_business_name', data.business_name || '');
+                window.location.href = '/dashboard';
+            } else {
+                showToast(data.message || 'Demo login failed', 'error');
+            }
+        } catch (err) {
+            showToast('Server error. Please try again.', 'error');
+        } finally {
+            btn.disabled = false;
+            btn.innerHTML = '<i class="ph ph-sparkle text-primary mr-1.5 text-base"></i> Try Demo Account (Pre-loaded Business & Customers)';
         }
     }
 

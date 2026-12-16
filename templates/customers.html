@@ -10,9 +10,14 @@
             </div>
             <p class="text-text-muted">Track customers, udhari balances, and payment history.</p>
         </div>
-        <button onclick="openAddModal()" class="btn btn-primary">
-            <i class="ph ph-plus mr-2"></i> Add Customer
-        </button>
+        <div class="flex flex-wrap items-center gap-2">
+            <button onclick="loadDemoCustomers()" id="seed-demo-btn" class="btn btn-outline">
+                <i class="ph ph-sparkle mr-2 text-primary"></i> Load Demo Customers
+            </button>
+            <button onclick="openAddModal()" class="btn btn-primary">
+                <i class="ph ph-plus mr-2"></i> Add Customer
+            </button>
+        </div>
     </div>
 </div>
 
@@ -211,17 +216,20 @@ async function loadCustomers() {
         const data = await res.json();
         document.getElementById('total-outstanding').innerText = formatRupee(data.total_outstanding || 0);
         if (!data.customers || data.customers.length === 0) {
-            tbody.innerHTML = '<tr><td colspan="4" class="px-4 py-12 text-center text-text-muted">No customers yet. Add your first customer!</td></tr>';
+            tbody.innerHTML = '<tr><td colspan="4" class="px-4 py-12 text-center text-text-muted">No customers yet. Click <strong>Load Demo Customers</strong> or <strong>Add Customer</strong>!</td></tr>';
             return;
         }
         tbody.innerHTML = data.customers.map(c => `
             <tr class="border-b border-gray-50 hover:bg-gray-50 transition-colors cursor-pointer" onclick="viewCustomer(${c.id})">
                 <td class="px-4 py-3">
                     <div class="flex items-center gap-3">
-                        <div class="w-9 h-9 rounded-full bg-indigo-100 text-indigo-600 flex items-center justify-center text-sm font-bold">
+                        <div class="w-9 h-9 rounded-full bg-indigo-100 text-indigo-600 flex items-center justify-center text-sm font-bold shrink-0">
                             ${escapeHtml(c.name.charAt(0).toUpperCase())}
                         </div>
-                        <span class="font-semibold text-text-main">${escapeHtml(c.name)}</span>
+                        <div>
+                            <span class="font-semibold text-text-main block">${escapeHtml(c.name)}</span>
+                            <span class="text-xs text-text-muted">${escapeHtml([c.email, c.gst_number ? 'GST: ' + c.gst_number : ''].filter(Boolean).join(' • ') || c.address || '')}</span>
+                        </div>
                     </div>
                 </td>
                 <td class="px-4 py-3 text-sm text-text-muted">${escapeHtml(c.phone || '—')}</td>
@@ -251,7 +259,7 @@ async function viewCustomer(id) {
         const data = await res.json();
         const c    = data.customer;
         document.getElementById('detail-name').innerText    = c.name;
-        const meta = [c.phone ? `Phone: ${c.phone}` : '', c.email ? `Email: ${c.email}` : '', c.gst_number ? `GSTIN: ${c.gst_number}` : ''].filter(Boolean).join(' • ');
+        const meta = [c.phone ? `Phone: ${c.phone}` : '', c.email ? `Email: ${c.email}` : '', c.gst_number ? `GSTIN: ${c.gst_number}` : '', c.address ? `Address: ${c.address}` : ''].filter(Boolean).join(' • ');
         document.getElementById('detail-phone').innerText   = meta;
         const bal = document.getElementById('detail-balance');
         bal.innerText = formatRupee(c.balance);
@@ -344,6 +352,32 @@ async function deleteCustomer(id) {
             showToast(data.message || 'Failed to delete customer', 'error');
         }
     } catch (e) { showToast('Server error', 'error'); }
+}
+
+async function loadDemoCustomers() {
+    const btn = document.getElementById('seed-demo-btn');
+    const orig = btn.innerHTML;
+    btn.disabled = true;
+    btn.innerHTML = '<i class="ph ph-spinner animate-spin mr-2"></i> Loading...';
+    try {
+        const res = await fetch('/api/customers/seed-demo', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ user_id: getUserId() })
+        });
+        const data = await res.json();
+        if (data.success) {
+            showToast(data.message, data.added > 0 ? 'success' : 'info');
+            loadCustomers();
+        } else {
+            showToast(data.message || 'Could not load demo customers', 'error');
+        }
+    } catch (e) {
+        showToast('Server error', 'error');
+    } finally {
+        btn.disabled = false;
+        btn.innerHTML = orig;
+    }
 }
 
 async function savePayment() {

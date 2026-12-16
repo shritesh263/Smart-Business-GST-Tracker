@@ -68,7 +68,11 @@
         </a>
     </nav>
 
-    <div class="p-3 border-t border-border">
+    <div class="p-3 border-t border-border space-y-1">
+        <button type="button" onclick="toggleTheme()" data-theme-toggle class="w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium text-text-muted hover:bg-gray-100 transition-colors duration-200">
+            <i data-theme-icon class="ph ph-moon text-lg"></i>
+            <span data-theme-label>Dark Mode</span>
+        </button>
         <button id="logout-btn" class="w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium text-danger hover:bg-red-50 transition-colors duration-200">
             <i class="ph ph-sign-out text-lg"></i> Logout
         </button>
@@ -76,14 +80,19 @@
 </aside>
 
 <!-- Mobile header -->
-<div class="md:hidden fixed top-0 left-0 w-full h-16 bg-card border-b border-border flex items-center justify-between px-4 z-40">
+<div class="mobile-header md:hidden fixed top-0 left-0 w-full h-16 bg-card border-b border-border flex items-center justify-between px-4 z-40">
     <div class="flex items-center gap-2">
         <div class="w-8 h-8 rounded-lg bg-primary flex items-center justify-center text-white font-bold shadow-sm">G</div>
         <span class="font-bold text-text-main tracking-tight">GST Tracker</span>
     </div>
-    <button class="mobile-toggle text-text-main p-2 rounded-md hover:bg-gray-100">
-        <i class="ph ph-list text-2xl"></i>
-    </button>
+    <div class="flex items-center gap-1">
+        <button type="button" onclick="toggleTheme()" data-theme-toggle class="text-text-main p-2 rounded-md hover:bg-gray-100" aria-label="Toggle Theme">
+            <i data-theme-icon class="ph ph-moon text-xl"></i>
+        </button>
+        <button class="mobile-toggle text-text-main p-2 rounded-md hover:bg-gray-100">
+            <i class="ph ph-list text-2xl"></i>
+        </button>
+    </div>
 </div>
 
 <!-- Main content area -->

@@ -5,22 +5,39 @@
 {% block head %}
 <style>
     @media print {
-        body { visibility: hidden; background: white; }
-        .sidebar, .mobile-toggle, header, main.main-content { margin: 0; padding: 0; transform: none !important; }
-        .no-print { display: none !important; }
-        
+        @page { size: A4; margin: 12mm; }
+        html, body {
+            display: block !important;
+            background: #ffffff !important;
+            color: #111827 !important;
+            margin: 0 !important;
+            padding: 0 !important;
+            min-height: 0 !important;
+        }
+        .sidebar, .mobile-header, .mobile-toggle, .no-print, #toast-container, #email-modal {
+            display: none !important;
+        }
+        main.main-content {
+            display: block !important;
+            margin: 0 !important;
+            padding: 0 !important;
+            max-width: 100% !important;
+            width: 100% !important;
+        }
         #printable-invoice {
-            visibility: visible;
-            position: absolute;
-            left: 0;
-            top: 0;
-            width: 100%;
-            height: 100%;
-            padding: 2cm;
+            display: block !important;
+            width: 100% !important;
+            padding: 0 !important;
+            margin: 0 !important;
             box-shadow: none !important;
             border: none !important;
-            border-radius: 0;
-            background: white !important;
+            border-radius: 0 !important;
+            background: #ffffff !important;
+            color: #111827 !important;
+        }
+        #printable-invoice * {
+            -webkit-print-color-adjust: exact;
+            print-color-adjust: exact;
         }
     }
 </style>
@@ -161,7 +178,7 @@
 
     <!-- Preview Side -->
     <div class="xl:col-span-7">
-        <div id="printable-invoice" class="bg-white border border-gray-200 shadow-lg sm:rounded-xl p-8 md:p-12 text-gray-800 font-sans min-h-[A4]">
+        <div id="printable-invoice" class="bg-white border border-gray-200 shadow-lg sm:rounded-xl p-8 md:p-12 text-gray-800 font-sans">
             
             <div class="flex flex-col md:flex-row justify-between items-start border-b-2 border-primary pb-6 mb-6">
                 <!-- Seller Details -->
@@ -248,15 +265,15 @@
 
         <!-- 3 Action Buttons -->
         <div class="flex flex-col sm:flex-row gap-4 mt-6 no-print">
-            <button type="button" class="btn bg-blue-600 hover:bg-blue-700 text-white flex-1 py-3 text-base shadow-md shadow-blue-600/20" onclick="generatePdf()">
+            <button type="button" id="btn-pdf" class="btn bg-blue-600 hover:bg-blue-700 text-white flex-1 py-3 text-base shadow-md shadow-blue-600/20" onclick="generatePdf()">
                 <i class="ph ph-file-pdf text-xl mr-2"></i>
                 Generate PDF
             </button>
-            <button type="button" class="btn bg-gray-600 hover:bg-gray-700 text-white flex-1 py-3 text-base shadow-md shadow-gray-600/20" onclick="window.print()">
+            <button type="button" id="btn-print" class="btn bg-gray-600 hover:bg-gray-700 text-white flex-1 py-3 text-base shadow-md shadow-gray-600/20" onclick="printInvoice()">
                 <i class="ph ph-printer text-xl mr-2"></i>
                 Print
             </button>
-            <button type="button" class="btn bg-green-600 hover:bg-green-700 text-white flex-1 py-3 text-base shadow-md shadow-green-600/20" onclick="openEmailModal()">
+            <button type="button" id="btn-email-open" class="btn bg-green-600 hover:bg-green-700 text-white flex-1 py-3 text-base shadow-md shadow-green-600/20" onclick="openEmailModal()">
                 <i class="ph ph-envelope-simple text-xl mr-2"></i>
                 <span id="btn-email-text">Send Email</span>
             </button>
@@ -265,7 +282,7 @@
 </div>
 
 <!-- Email Modal -->
-<div id="email-modal" class="fixed inset-0 bg-black/60 z-50 flex items-center justify-center hidden opacity-0 transition-opacity duration-300">
+<div id="email-modal" class="fixed inset-0 bg-black/60 z-50 flex items-center justify-center hidden opacity-0 transition-opacity duration-300 no-print" onclick="if(event.target===this) closeEmailModal()">
     <div class="bg-white rounded-xl shadow-2xl w-full max-w-md overflow-hidden transform scale-95 transition-transform duration-300" id="email-modal-content">
         <div class="p-5 border-b border-gray-100 flex justify-between items-center bg-gray-50">
             <h3 class="text-lg font-bold text-gray-800 flex items-center">
@@ -277,6 +294,7 @@
             </button>
         </div>
         <div class="p-6 space-y-4 shadow-inner-sm">
+            <div id="smtp-status-banner" class="hidden p-3 rounded-lg text-xs border"></div>
             <div class="form-group mb-0">
                 <label class="form-label">Receiver Email <span class="text-red-500">*</span></label>
                 <input type="email" id="email-receiver" class="form-control" placeholder="buyer@example.com">
@@ -287,11 +305,16 @@
                 <textarea id="email-message" class="form-control" rows="3" placeholder="Please find attached your GST invoice."></textarea>
             </div>
         </div>
-        <div class="p-5 border-t border-gray-100 bg-gray-50 flex justify-end gap-3">
-            <button type="button" class="btn btn-outline border-gray-300 text-gray-700 hover:bg-gray-100" onclick="closeEmailModal()" id="btn-cancel-email">Cancel</button>
-            <button type="button" class="btn bg-green-600 hover:bg-green-700 text-white min-w-[100px]" onclick="sendEmail()" id="btn-send-email">
-                Send
+        <div class="p-5 border-t border-gray-100 bg-gray-50 flex flex-wrap justify-between items-center gap-2">
+            <button type="button" class="btn btn-outline btn-sm text-xs" onclick="sendViaMailto()" title="Download PDF and open your email app">
+                <i class="ph ph-envelope-open mr-1"></i> Email App
             </button>
+            <div class="flex gap-2 ml-auto">
+                <button type="button" class="btn btn-outline border-gray-300 text-gray-700 hover:bg-gray-100" onclick="closeEmailModal()" id="btn-cancel-email">Cancel</button>
+                <button type="button" class="btn bg-green-600 hover:bg-green-700 text-white min-w-[100px]" onclick="sendEmail()" id="btn-send-email">
+                    Send
+                </button>
+            </div>
         </div>
     </div>
 </div>
@@ -474,7 +497,7 @@
     const modal = document.getElementById('email-modal');
     const modalContent = document.getElementById('email-modal-content');
 
-    function openEmailModal() {
+    async function openEmailModal() {
         modal.classList.remove('hidden');
         // trigger animation
         setTimeout(() => {
@@ -482,6 +505,22 @@
             modalContent.classList.remove('scale-95');
             modalContent.classList.add('scale-100');
         }, 10);
+
+        const banner = document.getElementById('smtp-status-banner');
+        try {
+            const res = await fetch('/api/invoice/email-status');
+            const st = await res.json();
+            banner.classList.remove('hidden');
+            if (st.configured) {
+                banner.className = 'p-3 rounded-lg text-xs border bg-green-50 border-green-200 text-green-800';
+                banner.innerHTML = `<i class="ph ph-check-circle mr-1"></i> SMTP ready — sending PDF via <strong>${escapeHtml(st.sender_email)}</strong>.`;
+            } else {
+                banner.className = 'p-3 rounded-lg text-xs border bg-amber-50 border-amber-200 text-amber-800';
+                banner.innerHTML = `<i class="ph ph-info mr-1"></i> Direct SMTP is not configured in <code>.env</code> yet. Configure <code>SENDER_EMAIL</code> &amp; <code>SENDER_APP_PASSWORD</code>, or use <strong>Email App</strong> below to download PDF &amp; compose in your mail client.`;
+            }
+        } catch (e) {
+            banner.classList.add('hidden');
+        }
     }
 
     function closeEmailModal() {
@@ -571,20 +610,71 @@
     }
 
     async function generatePdf() {
-        if(invoiceItems.length === 0) {
-            showToast("Please add items to generating PDF", "error");
+        if (invoiceItems.length === 0) {
+            showToast("Please add at least one item before generating PDF", "error");
             return;
         }
 
+        const btn = document.getElementById('btn-pdf');
+        const origHtml = btn.innerHTML;
+        btn.disabled = true;
+        btn.innerHTML = '<i class="ph ph-spinner animate-spin text-xl mr-2"></i> Generating...';
         showToast("Generating PDF...", "info");
-        const invoiceId = await saveInvoiceData();
-        
-        if(invoiceId) {
-            window.location.href = `/invoice/download/${invoiceId}`;
-            showToast("Download started", "success");
-        } else {
-            showToast("Error generating PDF", "error");
+
+        try {
+            const invoiceId = await saveInvoiceData();
+            if (!invoiceId) {
+                showToast("Failed to save invoice", "error");
+                return;
+            }
+            const res = await fetch(`/invoice/download/${invoiceId}`);
+            if (!res.ok) {
+                const msg = await res.text();
+                showToast(msg || "Error generating PDF", "error");
+                return;
+            }
+            const blob = await res.blob();
+            const url = window.URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            const invNo = (document.getElementById('invoice-no').value || invoiceId).replace(/[^a-zA-Z0-9_-]/g, '_');
+            const buyer = (document.getElementById('buyer-name').value || 'Buyer').replace(/[^a-zA-Z0-9_-]/g, '_');
+            a.href = url;
+            a.download = `Invoice_${invNo}_${buyer}.pdf`;
+            document.body.appendChild(a);
+            a.click();
+            a.remove();
+            setTimeout(() => window.URL.revokeObjectURL(url), 1000);
+            showToast("PDF downloaded successfully!", "success");
+        } catch (err) {
+            showToast("Error generating PDF: " + err.message, "error");
+        } finally {
+            btn.disabled = false;
+            btn.innerHTML = origHtml;
         }
+    }
+
+    function printInvoice() {
+        if (invoiceItems.length === 0) {
+            showToast("Add items to your invoice before printing", "warning");
+        }
+        window.print();
+    }
+
+    async function sendViaMailto() {
+        const receiver = document.getElementById('email-receiver').value.trim();
+        const message = document.getElementById('email-message').value.trim();
+        if (invoiceItems.length === 0) {
+            showToast("Invoice is empty — add at least one item first.", "error");
+            return;
+        }
+        await generatePdf();
+        const invNo = document.getElementById('invoice-no').value || 'INV-001';
+        const seller = document.getElementById('seller-name').value || 'Your Business';
+        const buyer = document.getElementById('buyer-name').value || 'Customer';
+        const total = document.getElementById('prev-grand-total').innerText;
+        const subject = encodeURIComponent(`GST Invoice ${invNo} from ${seller}`);
+        const bodyText = `Dear ${buyer},\n\nPlease find attached GST Invoice ${invNo} for ${total}.\n${message ? '\n' + message + '\n' : ''}\nRegards,\n${seller}`;
+        window.location.href = `mailto:${encodeURIComponent(receiver)}?subject=${subject}&body=${encodeURIComponent(bodyText)}`;
     }
 
     async function sendEmail() {

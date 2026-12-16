@@ -102,6 +102,10 @@
 {% block scripts %}
 <script>
 let plChart = null;
+let lastPLChartData = [];
+window.addEventListener('themechange', () => {
+    if (lastPLChartData.length > 0) renderPLChart(lastPLChartData);
+});
 const CAT_COLORS = {
     'Stock Purchase':'#3B82F6','Shop Rent':'#8B5CF6','Electricity Bill':'#F59E0B',
     'Transport / Delivery':'#10B981','Employee Salary':'#6366F1','Equipment':'#6B7280',
@@ -174,6 +178,11 @@ async function loadPL() {
 }
 
 function renderPLChart(chartData) {
+    lastPLChartData = chartData || [];
+    const dark = typeof isDarkMode === 'function' && isDarkMode();
+    const tickColor = dark ? '#94a3b8' : '#6B7280';
+    const gridColor = dark ? '#334155' : '#F3F4F6';
+    const legendColor = dark ? '#e2e8f0' : '#374151';
     const ctx = document.getElementById('plChart').getContext('2d');
     if (plChart) plChart.destroy();
     plChart = new Chart(ctx, {
@@ -188,13 +197,13 @@ function renderPLChart(chartData) {
             ]
         },
         options: { responsive:true, maintainAspectRatio:false,
-            plugins: { legend: { position:'top', labels:{usePointStyle:true,boxWidth:8,font:{family:'Inter',size:12}} },
+            plugins: { legend: { position:'top', labels:{color:legendColor,usePointStyle:true,boxWidth:8,font:{family:'Inter',size:12}} },
                 tooltip:{ backgroundColor:'#111827', padding:12, cornerRadius:8,
                     callbacks:{ label: c => c.dataset.label+': '+new Intl.NumberFormat('en-IN',{style:'currency',currency:'INR',maximumFractionDigits:0}).format(c.parsed.y) } }
             },
             scales:{
-                x:{grid:{display:false},ticks:{font:{family:'Inter'},color:'#6B7280'}},
-                y:{grid:{color:'#F3F4F6'},ticks:{font:{family:'Inter'},color:'#6B7280',
+                x:{grid:{display:false},ticks:{font:{family:'Inter'},color:tickColor}},
+                y:{grid:{color:gridColor},ticks:{font:{family:'Inter'},color:tickColor,
                     callback: v => v>=100000?'₹'+(v/100000).toFixed(1)+'L':v>=1000?'₹'+(v/1000).toFixed(0)+'k':'₹'+v}}
             }}
     });

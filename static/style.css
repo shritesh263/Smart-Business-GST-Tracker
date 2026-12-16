@@ -88,3 +88,146 @@
   margin-bottom: -4px;
   z-index: 100;
 }
+
+/* ==========================================
+   Dark Mode Theme Support
+   ========================================== */
+html.dark body {
+  background-color: #0f172a !important;
+  color: #f1f5f9 !important;
+}
+
+html.dark .sidebar,
+html.dark .mobile-header,
+html.dark .card,
+html.dark .bg-card,
+html.dark .bg-white,
+html.dark .bg-white\/80 {
+  background-color: #1e293b !important;
+  color: #f1f5f9 !important;
+  border-color: #334155 !important;
+}
+
+html.dark .bg-gray-50,
+html.dark .bg-gray-50\/50,
+html.dark .bg-gray-50\/80 {
+  background-color: #0f172a !important;
+}
+
+html.dark .bg-gray-100 {
+  background-color: #334155 !important;
+  color: #e2e8f0 !important;
+}
+
+html.dark .text-text-main,
+html.dark .text-gray-800,
+html.dark .text-gray-700 {
+  color: #f1f5f9 !important;
+}
+
+html.dark .text-text-muted,
+html.dark .text-gray-600,
+html.dark .text-gray-500,
+html.dark .text-gray-400 {
+  color: #94a3b8 !important;
+}
+
+html.dark .border-border,
+html.dark .border-gray-200,
+html.dark .border-gray-100,
+html.dark .border-gray-50,
+html.dark .divide-border > :not([hidden]) ~ :not([hidden]),
+html.dark .divide-gray-100 > :not([hidden]) ~ :not([hidden]) {
+  border-color: #334155 !important;
+}
+
+html.dark .form-control {
+  background-color: #0f172a !important;
+  color: #f1f5f9 !important;
+  border-color: #334155 !important;
+}
+
+html.dark .form-control::placeholder {
+  color: #64748b !important;
+}
+
+html.dark .btn-outline {
+  background-color: #1e293b !important;
+  color: #e2e8f0 !important;
+  border-color: #475569 !important;
+}
+
+html.dark .btn-outline:hover {
+  background-color: #334155 !important;
+}
+
+html.dark .nav-item {
+  color: #94a3b8 !important;
+}
+
+html.dark .nav-item:hover {
+  background-color: #334155 !important;
+  color: #f8fafc !important;
+}
+
+html.dark .nav-item.active {
+  background-color: rgba(79, 70, 229, 0.25) !important;
+  color: #a5b4fc !important;
+}
+
+html.dark tr:hover,
+html.dark .hover\:bg-gray-50:hover,
+html.dark li.hover\:bg-gray-50:hover {
+  background-color: #273549 !important;
+}
+
+html.dark #hsn-dropdown {
+  background-color: #1e293b !important;
+  border-color: #334155 !important;
+}
+
+html.dark #hsn-dropdown .hsn-item {
+  border-bottom-color: #334155 !important;
+}
+
+html.dark #hsn-dropdown .hsn-item:hover {
+  background-color: #334155 !important;
+}
+
+html.dark .toast {
+  background-color: #1e293b;
+  color: #f1f5f9;
+  border-top: 1px solid #334155;
+  border-right: 1px solid #334155;
+  border-bottom: 1px solid #334155;
+}
+
+/* Keep tinted status surfaces legible in dark mode */
+html.dark .bg-red-50 { background-color: rgba(239, 68, 68, 0.14) !important; border-color: rgba(239, 68, 68, 0.35) !important; }
+html.dark .bg-yellow-50 { background-color: rgba(245, 158, 11, 0.14) !important; border-color: rgba(245, 158, 11, 0.35) !important; }
+html.dark .bg-orange-50 { background-color: rgba(249, 115, 22, 0.14) !important; border-color: rgba(249, 115, 22, 0.35) !important; }
+html.dark .bg-green-50 { background-color: rgba(34, 197, 94, 0.14) !important; border-color: rgba(34, 197, 94, 0.35) !important; }
+html.dark .bg-amber-50 { background-color: rgba(245, 158, 11, 0.14) !important; border-color: rgba(245, 158, 11, 0.35) !important; }
+html.dark .text-red-800, html.dark .text-red-700 { color: #fca5a5 !important; }
+html.dark .text-yellow-800, html.dark .text-yellow-700 { color: #fcd34d !important; }
+html.dark .text-amber-800 { color: #fcd34d !important; }
+html.dark .text-orange-800 { color: #fdba74 !important; }
+html.dark .text-green-800, html.dark .text-green-700 { color: #86efac !important; }
+
+/* Keep printable invoice paper white and crisp in dark mode */
+html.dark #printable-invoice {
+  background-color: #ffffff !important;
+  color: #1f2937 !important;
+  border-color: #e5e7eb !important;
+}
+html.dark #printable-invoice .text-text-main,
+html.dark #printable-invoice .text-gray-800 { color: #111827 !important; }
+html.dark #printable-invoice .text-text-muted,
+html.dark #printable-invoice .text-gray-600,
+html.dark #printable-invoice .text-gray-500 { color: #4b5563 !important; }
+html.dark #printable-invoice .bg-gray-50 { background-color: #f9fafb !important; }
+html.dark #printable-invoice .bg-gray-100 { background-color: #f3f4f6 !important; color: #4b5563 !important; }
+html.dark #printable-invoice .border-gray-200,
+html.dark #printable-invoice .border-gray-100,
+html.dark #printable-invoice .divide-gray-100 > :not([hidden]) ~ :not([hidden]) { border-color: #e5e7eb !important; }
+html.dark #printable-invoice tr:hover { background-color: #f9fafb !important; }
